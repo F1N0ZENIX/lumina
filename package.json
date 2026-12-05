@@ -1,0 +1,7 @@
+{
+  "name": "lumina-ai",
+  "private": true,
+  "dependencies": {
+    "@vercel/edge": "latest"
+  }
+}

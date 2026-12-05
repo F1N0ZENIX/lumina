@@ -1,0 +1,3036 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Lumina AI • Assistente Multimodal</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <!-- Supabase JS SDK v2 -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- Marked.js + DOMPurify para Markdown seguro -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+    <!-- Highlight.js para blocos de código -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <!-- Tesseract.js para leitura OCR local -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        lumina: {
+                            bg: '#0e0e11',
+                            surface: '#16171f',
+                            hover: '#20222e',
+                            border: '#2b2e3d',
+                            text: '#e3e3e8',
+                            muted: '#9499ad'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* =========================================================================
+           VARIÁVEIS DINÂMICAS DE TEMA DA LUMINA & TRAVA DE VIEWPORT MOBILE
+           ========================================================================= */
+        :root {
+            --lumina-1: #8b5cf6;
+            --lumina-2: #d946ef;
+            --lumina-3: #06b6d4;
+            --lumina-eye: #38bdf8;
+            --lumina-glow: rgba(139, 92, 246, 0.18);
+            --lumina-soft: rgba(139, 92, 246, 0.22);
+            --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+            --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            width: 100%;
+            max-width: 100vw;
+            overflow-x: hidden;
+            background-color: #0e0e11;
+            color: #e3e3e8;
+            margin: 0;
+            padding: 0;
+        }
+
+        /* Fundo Aurora Dinâmico com respiração suave */
+        @keyframes auroraBreathe {
+            0%, 100% { transform: scale(1) translateY(0px); opacity: 0.9; }
+            50% { transform: scale(1.06) translateY(6px); opacity: 1; }
+        }
+        .aurora-backdrop {
+            position: fixed;
+            inset: -5%;
+            width: 110%;
+            max-width: 110vw;
+            overflow: hidden;
+            pointer-events: none;
+            z-index: 0;
+            background:
+                radial-gradient(ellipse 75% 44% at 50% 0%, var(--lumina-glow), transparent 70%),
+                radial-gradient(ellipse 52% 36% at 84% 12%, color-mix(in srgb, var(--lumina-2) 14%, transparent), transparent 65%),
+                radial-gradient(ellipse 48% 34% at 16% 10%, color-mix(in srgb, var(--lumina-3) 12%, transparent), transparent 65%);
+            animation: auroraBreathe 9s ease-in-out infinite;
+            transition: background 0.6s ease;
+        }
+
+        .pb-safe-mobile {
+            padding-bottom: max(3.5rem, calc(env(safe-area-inset-bottom) + 2.75rem));
+        }
+
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(148, 153, 173, 0.18); border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(148, 153, 173, 0.35); }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Gradientes dinâmicos */
+        .lumina-gradient-text {
+            background: linear-gradient(75deg, var(--lumina-1) 0%, var(--lumina-2) 50%, var(--lumina-3) 100%);
+            background-size: 200% auto;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: gradientFlow 7s ease infinite;
+        }
+
+        .lumina-gradient-bg {
+            background: linear-gradient(135deg, var(--lumina-1), var(--lumina-2), var(--lumina-3));
+            background-size: 180% 180%;
+            transition: filter 0.25s ease, transform 0.2s var(--ease-spring);
+        }
+
+        .lumina-accent-text {
+            color: var(--lumina-1);
+            transition: color 0.3s ease;
+        }
+
+        .lumina-soft-badge {
+            background-color: var(--lumina-soft);
+            color: #ffffff;
+            border-color: color-mix(in srgb, var(--lumina-1) 40%, transparent);
+            transition: background-color 0.3s ease, border-color 0.3s ease;
+        }
+
+        /* Barra de entrada em pílula com borda luminosa dinâmica */
+        .lumina-input-pill {
+            position: relative;
+            background: rgba(22, 23, 31, 0.96);
+            backdrop-filter: blur(18px);
+            width: 100%;
+            max-width: 100%;
+            transition: transform 0.25s var(--ease-out-expo), box-shadow 0.3s ease;
+        }
+        .lumina-input-pill:focus-within {
+            transform: translateY(-1px);
+            box-shadow: 0 18px 42px -12px var(--lumina-glow);
+        }
+        .lumina-input-pill::before {
+            content: "";
+            position: absolute;
+            inset: -1px;
+            border-radius: inherit;
+            padding: 1px;
+            background: linear-gradient(125deg, var(--lumina-1), var(--lumina-2), var(--lumina-3));
+            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: xor;
+            mask-composite: exclude;
+            pointer-events: none;
+            opacity: 0.45;
+            transition: opacity 0.3s var(--ease-out-expo);
+        }
+        .lumina-input-pill:focus-within::before,
+        .lumina-input-pill.active-glow::before {
+            opacity: 1;
+        }
+
+        .lumina-shimmer-bar {
+            background: linear-gradient(90deg, var(--lumina-1), var(--lumina-2), var(--lumina-3), var(--lumina-1));
+            background-size: 300% 100%;
+            animation: shimmerSlide 2s linear infinite;
+        }
+
+        /* Chips e botões com micro-interações */
+        .chip-animate {
+            transition: transform 0.22s var(--ease-spring), background-color 0.2s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+        }
+        .chip-animate:hover {
+            transform: translateY(-2px);
+            border-color: color-mix(in srgb, var(--lumina-1) 45%, rgba(255,255,255,0.1));
+            box-shadow: 0 8px 20px -8px var(--lumina-glow);
+        }
+        .chip-animate:active {
+            transform: scale(0.95);
+        }
+
+        /* =========================================================================
+           ANIMAÇÕES ARTICULADAS DA MASCOTE KITSUNE LUMINA
+           ========================================================================= */
+        @keyframes kitsuneFloat {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            33% { transform: translateY(-6px) rotate(-1deg); }
+            66% { transform: translateY(-8px) rotate(1deg); }
+        }
+        .kitsune-float { animation: kitsuneFloat 4.2s ease-in-out infinite; }
+
+        @keyframes kitsuneBounce {
+            0% { transform: scale(1) translateY(0); }
+            28% { transform: scale(1.11, 0.91) translateY(4px); }
+            58% { transform: scale(0.95, 1.06) translateY(-12px); }
+            82% { transform: scale(1.02, 0.98) translateY(-2px); }
+            100% { transform: scale(1) translateY(0); }
+        }
+        .kitsune-bounce { animation: kitsuneBounce 0.62s var(--ease-out-expo); }
+
+        @keyframes ringOrbitSpin {
+            from { stroke-dashoffset: 0; }
+            to { stroke-dashoffset: -48; }
+        }
+        .kitsune-orbit-ring {
+            animation: ringOrbitSpin 6s linear infinite;
+        }
+
+        @keyframes earTwitchLeft {
+            0%, 84%, 100% { transform: rotate(0deg); }
+            88% { transform: rotate(-6deg); }
+            93% { transform: rotate(2deg); }
+        }
+        .kitsune-ear-left {
+            transform-origin: 48px 54px;
+            animation: earTwitchLeft 5.2s ease-in-out infinite;
+        }
+
+        @keyframes earTwitchRight {
+            0%, 70%, 100% { transform: rotate(0deg); }
+            75% { transform: rotate(6deg); }
+            80% { transform: rotate(-2deg); }
+        }
+        .kitsune-ear-right {
+            transform-origin: 92px 54px;
+            animation: earTwitchRight 6.4s ease-in-out infinite;
+        }
+
+        @keyframes tailSway1 {
+            0%, 100% { transform: rotate(-5deg); }
+            50% { transform: rotate(8deg); }
+        }
+        @keyframes tailSway2 {
+            0%, 100% { transform: rotate(6deg); }
+            50% { transform: rotate(-7deg); }
+        }
+        @keyframes tailSway3 {
+            0%, 100% { transform: rotate(-3deg) scale(1); }
+            50% { transform: rotate(5deg) scale(1.03); }
+        }
+        .kitsune-tail-1 { transform-origin: 70px 104px; animation: tailSway1 3.1s ease-in-out infinite; }
+        .kitsune-tail-2 { transform-origin: 70px 104px; animation: tailSway2 3.5s ease-in-out infinite; }
+        .kitsune-tail-3 { transform-origin: 70px 104px; animation: tailSway3 2.7s ease-in-out infinite; }
+        .kitsune-fast-tail .kitsune-tail-1 { animation-duration: 1.2s; }
+        .kitsune-fast-tail .kitsune-tail-2 { animation-duration: 1.4s; }
+        .kitsune-fast-tail .kitsune-tail-3 { animation-duration: 1.0s; }
+
+        @keyframes scarfFlow {
+            0%, 100% { transform: rotate(-3deg) skewX(0deg); }
+            50% { transform: rotate(5deg) skewX(-3deg); }
+        }
+        .kitsune-scarf {
+            transform-origin: 54px 101px;
+            animation: scarfFlow 2.9s ease-in-out infinite;
+        }
+
+        @keyframes gemPulse {
+            0%, 100% { transform: scale(1); opacity: 0.92; }
+            50% { transform: scale(1.18); opacity: 1; }
+        }
+        .kitsune-gem {
+            transform-origin: 70px 44px;
+            animation: gemPulse 2.2s ease-in-out infinite;
+        }
+
+        @keyframes kitsuneBlink {
+            0%, 92%, 100% { transform: scaleY(1); }
+            96% { transform: scaleY(0.06); }
+        }
+        .kitsune-eyes-blink {
+            transform-origin: 70px 72px;
+            animation: kitsuneBlink 4.2s infinite;
+        }
+
+        @keyframes orbitSparkle {
+            0%, 100% { transform: translateY(0px) scale(0.85) rotate(0deg); opacity: 0.55; }
+            50% { transform: translateY(-6px) scale(1.2) rotate(12deg); opacity: 1; }
+        }
+        .kitsune-spark-1 { animation: orbitSparkle 2.4s ease-in-out infinite; }
+        .kitsune-spark-2 { animation: orbitSparkle 3.1s ease-in-out infinite 0.7s; }
+        .kitsune-spark-3 { animation: orbitSparkle 2.8s ease-in-out infinite 1.3s; }
+
+        @keyframes holoScan {
+            0% { transform: translateY(-11px); opacity: 0.25; }
+            50% { opacity: 0.9; }
+            100% { transform: translateY(13px); opacity: 0.25; }
+        }
+        .kitsune-holo-scan { animation: holoScan 1.4s linear infinite; }
+
+        @keyframes brushSwirl {
+            0%, 100% { transform: rotate(-7deg) translateY(0); }
+            50% { transform: rotate(9deg) translateY(-4px); }
+        }
+        .kitsune-brush {
+            transform-origin: 102px 96px;
+            animation: brushSwirl 1.5s ease-in-out infinite;
+        }
+
+        @keyframes gradientFlow {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        @keyframes shimmerSlide {
+            0% { background-position: 100% 0%; }
+            100% { background-position: -200% 0%; }
+        }
+        @keyframes messageEnter {
+            from { opacity: 0; transform: translateY(12px) scale(0.975); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .msg-animate-in { animation: messageEnter 0.36s var(--ease-out-expo) forwards; }
+
+        @keyframes staggerFadeUp {
+            from { opacity: 0; transform: translateY(14px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .stagger-1 { opacity: 0; animation: staggerFadeUp 0.5s var(--ease-out-expo) 0.05s forwards; }
+        .stagger-2 { opacity: 0; animation: staggerFadeUp 0.5s var(--ease-out-expo) 0.14s forwards; }
+        .stagger-3 { opacity: 0; animation: staggerFadeUp 0.5s var(--ease-out-expo) 0.24s forwards; }
+
+        @keyframes modalPopIn {
+            from { opacity: 0; transform: translateY(12px) scale(0.96); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .modal-animate-in { animation: modalPopIn 0.26s var(--ease-out-expo) forwards; }
+
+        /* Acordeão de Pensamento / Raciocínio da IA */
+        details.lumina-thought-box summary::-webkit-details-marker {
+            display: none;
+        }
+        details.lumina-thought-box[open] .thought-chevron {
+            transform: rotate(180deg);
+        }
+
+        /* Markdown */
+        .markdown-body { color: #e3e3e8; font-size: 0.94rem; line-height: 1.68; word-break: break-word; overflow-wrap: anywhere; }
+        .markdown-body p { margin-bottom: 0.8rem; }
+        .markdown-body p:last-child { margin-bottom: 0; }
+        .markdown-body ul, .markdown-body ol { margin-left: 1.3rem; margin-bottom: 0.8rem; }
+        .markdown-body ul { list-style-type: disc; }
+        .markdown-body ol { list-style-type: decimal; }
+        .markdown-body li { margin-bottom: 0.28rem; }
+        .markdown-body h1, .markdown-body h2, .markdown-body h3 {
+            font-weight: 700;
+            margin-top: 1.15rem;
+            margin-bottom: 0.45rem;
+            color: #ffffff;
+        }
+        .markdown-body h1 { font-size: 1.24rem; }
+        .markdown-body h2 { font-size: 1.12rem; }
+        .markdown-body h3 { font-size: 1.02rem; }
+        .markdown-body strong { color: #ffffff; font-weight: 600; }
+        .markdown-body code:not(pre code) {
+            background-color: #20222e;
+            color: #e2e8f0;
+            padding: 0.14rem 0.4rem;
+            border-radius: 0.38rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.84em;
+        }
+        .markdown-body pre {
+            margin: 0.85rem 0;
+            border-radius: 0.95rem;
+            overflow: hidden;
+            background-color: #111218;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            max-width: 100%;
+        }
+        .markdown-body pre code {
+            display: block;
+            padding: 0.9rem 1rem;
+            overflow-x: auto;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.82rem;
+            line-height: 1.55;
+            background: transparent;
+        }
+        .markdown-body blockquote {
+            border-left: 3px solid var(--lumina-2);
+            padding-left: 0.9rem;
+            color: #9499ad;
+            margin: 0.8rem 0;
+        }
+    </style>
+</head>
+<body class="bg-lumina-bg text-lumina-text font-sans antialiased h-screen w-full max-w-full overflow-hidden flex selection:bg-white/20 selection:text-white">
+
+    <!-- Fundo Aurora Dinâmico -->
+    <div class="aurora-backdrop"></div>
+
+    <!-- ===================================================================== -->
+    <!-- TELA DE AUTENTICAÇÃO SUPABASE (ENTRAR / CRIAR CONTA)                  -->
+    <!-- ===================================================================== -->
+    <div id="authScreen" class="fixed inset-0 z-50 bg-[#0e0e11]/95 backdrop-blur-2xl flex items-center justify-center p-4">
+        <div class="w-full max-w-sm bg-lumina-surface/95 border border-white/[0.08] rounded-3xl p-6 shadow-2xl space-y-5 modal-animate-in relative overflow-hidden">
+            <div class="flex flex-col items-center text-center space-y-2">
+                <div id="authMascotSlot" class="w-24 h-24 kitsune-float"></div>
+                <h2 class="font-display text-2xl font-bold tracking-tight">
+                    <span class="lumina-gradient-text">Lumina AI</span>
+                </h2>
+                <p id="authSubtitle" class="text-xs text-lumina-muted">
+                    Entre na sua conta para sincronizar seus chats na nuvem
+                </p>
+            </div>
+
+            <!-- Abas Entrar / Criar Conta -->
+            <div class="grid grid-cols-2 gap-1.5 p-1 rounded-full bg-lumina-bg border border-white/[0.06]">
+                <button type="button" id="tabLoginBtn" onclick="switchAuthTab('login')" class="py-1.5 rounded-full text-xs font-semibold lumina-gradient-bg text-white transition-all">
+                    Entrar
+                </button>
+                <button type="button" id="tabRegisterBtn" onclick="switchAuthTab('register')" class="py-1.5 rounded-full text-xs font-medium text-lumina-muted hover:text-white transition-all">
+                    Criar Conta
+                </button>
+            </div>
+
+            <form id="authForm" onsubmit="handleAuthSubmit(event)" class="space-y-3.5">
+                <div class="space-y-1">
+                    <label class="block text-[11px] font-medium text-lumina-muted px-1">E-mail</label>
+                    <input type="email" id="authEmailInput" required placeholder="voce@exemplo.com" class="w-full bg-lumina-bg border border-white/[0.09] focus:border-white/40 rounded-2xl px-3.5 py-2.5 text-sm text-white placeholder-lumina-muted/50 focus:outline-none transition-colors">
+                </div>
+
+                <div class="space-y-1">
+                    <label class="block text-[11px] font-medium text-lumina-muted px-1">Senha</label>
+                    <input type="password" id="authPasswordInput" required minlength="6" placeholder="Mínimo 6 caracteres" class="w-full bg-lumina-bg border border-white/[0.09] focus:border-white/40 rounded-2xl px-3.5 py-2.5 text-sm text-white placeholder-lumina-muted/50 focus:outline-none transition-colors">
+                </div>
+
+                <div id="authErrorBox" class="hidden text-xs text-rose-300 bg-rose-500/15 border border-rose-500/30 rounded-2xl px-3.5 py-2.5"></div>
+
+                <button type="submit" id="authSubmitBtn" class="w-full py-2.5 rounded-full lumina-gradient-bg hover:brightness-110 text-white font-semibold text-sm shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2">
+                    <span id="authSubmitText">Entrar na Lumina</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Overlay Sidebar Mobile -->
+    <div id="sidebarOverlay" onclick="toggleSidebar()" class="fixed inset-0 bg-black/70 backdrop-blur-xs z-30 hidden lg:hidden transition-opacity"></div>
+
+    <!-- ===================================================================== -->
+    <!-- SIDEBAR DE CONVERSAS & CONTROLES                                      -->
+    <!-- ===================================================================== -->
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-[278px] max-w-[85vw] bg-lumina-surface/95 backdrop-blur-xl flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] border-r border-white/[0.06]">
+        
+        <div class="p-4 flex items-center justify-between">
+            <button onclick="toggleSidebar()" class="p-2 text-lumina-muted hover:text-white hover:bg-lumina-hover rounded-full transition-colors lg:hidden" title="Fechar menu">
+                <i data-lucide="menu" class="w-5 h-5"></i>
+            </button>
+            <div class="flex items-center gap-2.5 px-1">
+                <div id="sidebarMascotSlot" class="w-9 h-9 shrink-0"></div>
+                <span class="font-display font-bold text-base tracking-tight text-white">Lumina <span class="text-xs font-normal text-lumina-muted">AI</span></span>
+            </div>
+            <div class="w-8 lg:hidden"></div>
+        </div>
+
+        <div class="px-3.5 pb-3 pt-1">
+            <button onclick="createNewChat()" class="w-full flex items-center justify-center gap-2 bg-lumina-hover hover:bg-[#282b3b] active:scale-[0.97] text-lumina-text text-sm font-medium py-2.5 px-4 rounded-full transition-all border border-white/[0.07]">
+                <i data-lucide="plus" class="w-4 h-4 lumina-accent-text"></i>
+                <span>Nova conversa</span>
+            </button>
+        </div>
+
+        <!-- Cabeçalho do Histórico + Botão Limpar Tudo -->
+        <div class="px-4 pb-2 flex items-center justify-between">
+            <div class="flex items-center gap-1.5">
+                <span class="text-xs font-medium text-lumina-muted">Conversas</span>
+                <span id="chatCountBadge" class="text-[10px] px-1.5 py-0.5 rounded-full bg-white/[0.05] text-lumina-muted">0</span>
+            </div>
+            <button onclick="requestClearAllChats()" title="Apagar todas as conversas" class="text-[11px] text-lumina-muted hover:text-rose-400 flex items-center gap-1 px-2 py-1 rounded-full hover:bg-rose-500/10 transition-colors">
+                <i data-lucide="trash-2" class="w-3 h-3"></i>
+                <span>Limpar tudo</span>
+            </button>
+        </div>
+
+        <!-- Lista de Conversas -->
+        <div id="chatHistoryList" class="flex-1 overflow-y-auto px-3 space-y-1"></div>
+
+        <!-- Rodapé Sidebar: Conta Nuvem, Kudos & Ajustes -->
+        <div class="p-3 mt-auto border-t border-white/[0.06] space-y-1.5">
+            <!-- Conta Conectada (Supabase) -->
+            <div class="flex items-center justify-between px-3 py-2 rounded-2xl bg-lumina-bg/80 border border-white/[0.05]">
+                <div class="flex items-center gap-2 min-w-0">
+                    <i data-lucide="cloud-check" class="w-3.5 h-3.5 lumina-accent-text shrink-0"></i>
+                    <p id="accountEmailDisplay" class="text-[11px] text-lumina-text truncate">Sincronizado</p>
+                </div>
+                <button onclick="handleLogout()" title="Sair da conta" class="text-[11px] text-lumina-muted hover:text-rose-400 px-2 py-1 rounded-full hover:bg-rose-500/10 transition-colors shrink-0">
+                    Sair
+                </button>
+            </div>
+
+            <!-- Kudos AI Horde -->
+            <div class="flex items-center justify-between px-3 py-2 rounded-2xl bg-lumina-bg/80 border border-white/[0.05]">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0" id="connectionDot"></span>
+                    <div class="truncate">
+                        <div class="flex items-center gap-1.5">
+                            <span id="kudosBalance" class="text-xs font-semibold font-mono text-white">---</span>
+                            <span class="text-[10px] text-lumina-muted">Kudos</span>
+                        </div>
+                        <p id="usernameDisplay" class="text-[10px] text-lumina-muted/75 truncate">Conectando...</p>
+                    </div>
+                </div>
+                <button onclick="fetchUserInfo()" title="Atualizar saldo de Kudos" class="p-1.5 text-lumina-muted hover:text-white hover:bg-lumina-hover rounded-full transition-colors">
+                    <i data-lucide="refresh-cw" id="kudosRefreshIcon" class="w-3.5 h-3.5"></i>
+                </button>
+            </div>
+
+            <button onclick="openSettingsModal()" class="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs sm:text-sm text-lumina-muted hover:text-white hover:bg-lumina-hover rounded-full transition-colors">
+                <i data-lucide="sliders-horizontal" class="w-4 h-4 lumina-accent-text"></i>
+                <span>Ajustes & Temas</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- ===================================================================== -->
+    <!-- ÁREA PRINCIPAL (100% TRAVADA NA VIEWPORT)                            -->
+    <!-- ===================================================================== -->
+    <main class="flex-1 flex flex-col min-w-0 max-w-full overflow-x-hidden bg-transparent relative z-10">
+
+        <!-- Header Superior Limpo -->
+        <header class="py-2.5 px-3 sm:px-6 flex items-center justify-between gap-1.5 z-20 shrink-0 backdrop-blur-xl bg-[#0e0e11]/85 border-b border-white/[0.05] w-full max-w-full">
+            <div class="flex items-center gap-1.5 min-w-0">
+                <button onclick="toggleSidebar()" class="p-2 text-lumina-muted hover:text-white hover:bg-lumina-surface rounded-full transition-colors lg:hidden shrink-0" title="Menu">
+                    <i data-lucide="menu" class="w-5 h-5"></i>
+                </button>
+
+                <!-- Seletor de Modelo -->
+                <button onclick="openModelPicker()" class="group flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-full bg-lumina-surface/90 hover:bg-lumina-hover border border-white/[0.07] active:scale-[0.97] transition-all min-w-0">
+                    <span id="headerModelSpeedDot" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+                    <span id="headerModelName" class="font-display font-semibold text-xs sm:text-sm text-white truncate max-w-[135px] sm:max-w-[240px]">
+                        Automático
+                    </span>
+                    <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-lumina-muted group-hover:text-white shrink-0"></i>
+                </button>
+            </div>
+
+            <!-- Direita: Kudos + Ajustes + Novo Chat -->
+            <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+                <button onclick="fetchUserInfo()" title="Saldo de Kudos AI Horde" class="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-lumina-surface/90 hover:bg-lumina-hover text-xs font-mono text-lumina-text border border-white/[0.06] transition-colors">
+                    <i data-lucide="zap" class="w-3.5 h-3.5 lumina-accent-text"></i>
+                    <span id="headerKudosBadge">---</span>
+                </button>
+
+                <button onclick="openSettingsModal()" title="Ajustes e Temas" class="p-2 text-lumina-muted hover:text-white hover:bg-lumina-surface rounded-full transition-colors">
+                    <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+                </button>
+
+                <button onclick="createNewChat()" title="Nova conversa" class="p-2 text-lumina-muted hover:text-white hover:bg-lumina-surface rounded-full transition-colors">
+                    <i data-lucide="square-pen" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Área de Conversa / Tela Inicial -->
+        <div id="messagesContainer" class="flex-1 w-full max-w-full overflow-y-auto overflow-x-hidden px-3.5 sm:px-6 pb-4 scroll-smooth flex flex-col">
+            
+            <!-- TELA INICIAL LIMPA COM SHOWCASE DA MASCOTE LUMINA -->
+            <div id="welcomeScreen" class="max-w-2xl w-full mx-auto my-auto py-3 flex flex-col items-center text-center space-y-4">
+                
+                <!-- Mascote Kitsune Cósmica Ilustrada -->
+                <div class="relative flex items-center justify-center stagger-1">
+                    <div class="absolute w-40 h-40 rounded-full lumina-gradient-bg opacity-25 blur-2xl transition-all duration-500 animate-pulse"></div>
+                    <div id="heroMascotContainer" class="w-36 h-36 sm:w-44 sm:h-44 kitsune-float relative z-10 cursor-pointer select-none" onclick="interactWithMascot()" title="Toque na Lumina!"></div>
+                </div>
+
+                <!-- Saudação -->
+                <div class="space-y-1.5 px-2 stagger-2">
+                    <h1 class="font-display text-2xl sm:text-4xl font-bold tracking-tight">
+                        <span class="lumina-gradient-text">Olá! Eu sou a Lumina</span>
+                    </h1>
+                    <p class="text-xs sm:text-sm text-lumina-muted max-w-md mx-auto">
+                        Seu espírito kitsune cósmico sincronizado na nuvem para conversar, analisar fotos e criar ilustrações.
+                    </p>
+                </div>
+
+                <!-- 4 Chips Horizontais Compactos -->
+                <div class="w-full max-w-xl flex flex-wrap items-center justify-center gap-2 pt-1 stagger-3">
+                    <button onclick="useSuggestion('Explique como funciona a rede distribuída AI Horde em 3 tópicos simples.')" class="chip-animate inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-lumina-surface/90 hover:bg-lumina-hover border border-white/[0.07] text-xs text-lumina-text">
+                        <i data-lucide="flame" class="w-3.5 h-3.5 lumina-accent-text"></i>
+                        <span>Como funciona a AI Horde?</span>
+                    </button>
+
+                    <button onclick="triggerImageUpload()" class="chip-animate inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-lumina-surface/90 hover:bg-lumina-hover border border-white/[0.07] text-xs text-lumina-text">
+                        <i data-lucide="scan-text" class="w-3.5 h-3.5 lumina-accent-text"></i>
+                        <span>Analisar uma foto</span>
+                    </button>
+
+                    <button onclick="useImageSuggestion('Uma raposa espírito kitsune luminosa flutuando em uma floresta de cristais cósmicos à noite, arte digital detalhada')" class="chip-animate inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-lumina-surface/90 hover:bg-lumina-hover border border-white/[0.07] text-xs text-lumina-text">
+                        <i data-lucide="paintbrush" class="w-3.5 h-3.5 lumina-accent-text"></i>
+                        <span>Criar arte: Kitsune cósmica</span>
+                    </button>
+
+                    <button onclick="useSuggestion('Crie um script Python curto e comentado para gerar senhas fortes.')" class="chip-animate inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-lumina-surface/90 hover:bg-lumina-hover border border-white/[0.07] text-xs text-lumina-text">
+                        <i data-lucide="code-2" class="w-3.5 h-3.5 lumina-accent-text"></i>
+                        <span>Código Python</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Thread de Mensagens -->
+            <div id="chatMessagesThread" class="max-w-3xl w-full mx-auto space-y-5 pt-2"></div>
+
+            <!-- Indicador de Fila / Análise / Pintura AI Horde -->
+            <div id="luminaThinkingIndicator" class="hidden max-w-3xl w-full mx-auto mt-5 msg-animate-in">
+                <div class="rounded-2xl bg-lumina-surface/95 backdrop-blur-md border border-white/[0.08] p-3.5 sm:p-4 max-w-lg w-full shadow-lg">
+                    <div class="flex items-center gap-3.5 min-w-0">
+                        <div id="thinkingMascotSlot" class="w-14 h-14 shrink-0"></div>
+
+                        <div class="flex-1 min-w-0 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <span id="queueStatusTitle" class="text-xs sm:text-sm font-medium text-white truncate">Lumina está pensando...</span>
+                                <span id="queueEtaBadge" class="text-[11px] font-mono lumina-soft-badge px-2 py-0.5 rounded-full shrink-0">Na fila</span>
+                            </div>
+
+                            <div class="h-1.5 w-full bg-lumina-bg rounded-full overflow-hidden">
+                                <div class="h-full w-full lumina-shimmer-bar rounded-full"></div>
+                            </div>
+
+                            <p id="queueStatusDetails" class="text-[11px] text-lumina-muted truncate">
+                                Conectando aos workers da AI Horde...
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Toast / Banner Centralizado Dentro da Tela -->
+        <div id="toastBanner" class="hidden fixed bottom-36 left-1/2 -translate-x-1/2 w-full max-w-[90vw] sm:max-w-md z-40 msg-animate-in pointer-events-auto">
+            <div id="toastBannerInner" class="w-full bg-[#361c22] border border-rose-500/40 text-rose-100 rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm flex items-center justify-between gap-2.5 shadow-2xl">
+                <div class="flex items-center gap-2 min-w-0">
+                    <i data-lucide="info" class="w-4 h-4 text-rose-400 shrink-0"></i>
+                    <span id="toastBannerText" class="truncate">Aviso</span>
+                </div>
+                <button onclick="hideToast()" class="p-1 hover:bg-white/10 rounded-full shrink-0">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- BARRA DE ENTRADA MULTIMODAL (TRAVADA NA LARGURA DA TELA)          -->
+        <!-- ================================================================= -->
+        <div class="w-full max-w-full px-3.5 sm:px-4 pt-2 pb-14 pb-safe-mobile bg-gradient-to-t from-[#0e0e11] via-[#0e0e11]/95 to-transparent shrink-0">
+            <div class="max-w-3xl w-full mx-auto">
+                <input type="file" id="imageFileInput" accept="image/*" class="hidden" onchange="handleImageFileSelected(event)">
+
+                <form id="chatForm" onsubmit="handleFormSubmit(event)" ondragover="handleDragOver(event)" ondrop="handleDrop(event)" class="lumina-input-pill rounded-3xl shadow-2xl transition-all px-3 pt-2 pb-2">
+                    
+                    <!-- Pré-visualização de Imagem Anexada -->
+                    <div id="attachedImagePreviewBar" class="hidden px-1.5 pt-1 pb-2 max-w-full">
+                        <div class="inline-flex items-center gap-2.5 p-1.5 pr-3 rounded-2xl bg-lumina-bg/90 border border-white/[0.1] max-w-full">
+                            <img id="attachedImageThumb" src="" alt="Pré-visualização" class="w-11 h-11 rounded-xl object-cover shrink-0">
+                            <div class="min-w-0 text-left">
+                                <p id="attachedImageName" class="text-xs font-medium text-white truncate max-w-[150px] sm:max-w-[220px]">imagem.png</p>
+                                <p class="text-[10px] lumina-accent-text truncate">Análise visual + OCR prontos</p>
+                            </div>
+                            <button type="button" onclick="clearAttachedImage()" class="p-1 text-lumina-muted hover:text-rose-400 hover:bg-white/5 rounded-full shrink-0" title="Remover imagem">
+                                <i data-lucide="x" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Banner Modo Criar Arte -->
+                    <div id="imageGenModeBanner" class="hidden px-2 pt-0.5 pb-1">
+                        <span class="inline-flex items-center gap-1.5 text-[11px] font-medium lumina-soft-badge px-2.5 py-0.5 rounded-full border max-w-full truncate">
+                            <i data-lucide="paintbrush" class="w-3 h-3 shrink-0"></i>
+                            <span class="truncate">Modo Criar Arte ativo • Descreva sua ilustração</span>
+                        </span>
+                    </div>
+
+                    <textarea 
+                        id="userInput" 
+                        rows="1" 
+                        placeholder="Converse com a Lumina, envie foto ou crie arte..." 
+                        class="w-full bg-transparent text-lumina-text placeholder-lumina-muted/60 text-sm sm:text-base px-2 py-1.5 max-h-36 resize-none focus:outline-none leading-relaxed"
+                        oninput="autoResizeTextarea(this)"
+                        onkeydown="handleInputKeydown(event)"
+                        onpaste="handlePasteEvent(event)"
+                    ></textarea>
+
+                    <div class="flex items-center justify-between pt-1 px-0.5 gap-1.5 w-full">
+                        <!-- Ferramentas à esquerda -->
+                        <div class="flex items-center gap-1 min-w-0">
+                            <button type="button" onclick="triggerImageUpload()" class="p-2 rounded-full text-lumina-muted hover:text-white hover:bg-lumina-hover transition-colors shrink-0" title="Anexar foto para análise">
+                                <i data-lucide="image-plus" class="w-4 h-4"></i>
+                            </button>
+
+                            <button type="button" id="toggleImageGenBtn" onclick="toggleImageGenMode()" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-lumina-bg/85 hover:bg-lumina-hover text-xs font-medium text-lumina-muted hover:text-white transition-colors shrink-0 border border-white/[0.06]" title="Gerar arte com IA">
+                                <i data-lucide="paintbrush" class="w-3.5 h-3.5 lumina-accent-text"></i>
+                                <span class="hidden sm:inline">Criar Arte</span>
+                            </button>
+
+                            <button type="button" onclick="openModelPicker()" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-lumina-bg/85 hover:bg-lumina-hover text-xs font-medium text-lumina-muted hover:text-white transition-colors truncate max-w-[115px] sm:max-w-[185px] border border-white/[0.06]">
+                                <i data-lucide="cpu" class="w-3.5 h-3.5 lumina-accent-text shrink-0"></i>
+                                <span id="pillModelLabel" class="truncate">Automático</span>
+                            </button>
+                        </div>
+
+                        <!-- Botão Enviar / Parar -->
+                        <button 
+                            type="submit" 
+                            id="primaryActionBtn"
+                            class="w-9 h-9 sm:w-10 sm:h-10 rounded-full lumina-gradient-bg hover:brightness-110 text-white flex items-center justify-center transition-all active:scale-90 shrink-0 shadow-md cursor-pointer"
+                            title="Enviar"
+                        >
+                            <i data-lucide="arrow-up" id="sendIcon" class="w-5 h-5 stroke-[2.3]"></i>
+                            <i data-lucide="square" id="stopIcon" class="w-4 h-4 fill-current hidden animate-pulse"></i>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL SELETOR DE MODELOS AI HORDE                                     -->
+    <!-- ===================================================================== -->
+    <div id="modelPickerModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-xs">
+        <div class="bg-lumina-surface border border-white/[0.08] rounded-3xl w-full max-w-xl max-h-[86vh] flex flex-col shadow-2xl overflow-hidden modal-animate-in">
+            
+            <div class="px-5 pt-4 pb-3.5 border-b border-white/[0.06] space-y-3">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-8 h-8 rounded-full lumina-soft-badge flex items-center justify-center shrink-0">
+                            <i data-lucide="cpu" class="w-4 h-4"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <h3 class="font-display font-semibold text-base sm:text-lg text-white truncate">Modelos AI Horde</h3>
+                            <p id="modelsSourceSub" class="text-[11px] text-lumina-muted truncate">Sincronizando workers...</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button onclick="fetchAvailableModels(true)" title="Atualizar lista" class="p-2 text-lumina-muted hover:text-white hover:bg-lumina-hover rounded-full transition-colors">
+                            <i data-lucide="refresh-cw" id="pickerRefreshIcon" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="closeModelPicker()" class="p-2 text-lumina-muted hover:text-white hover:bg-lumina-hover rounded-full transition-colors">
+                            <i data-lucide="x" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="relative">
+                    <i data-lucide="search" class="w-4 h-4 text-lumina-muted absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input 
+                        type="text" 
+                        id="modelSearchInput" 
+                        oninput="renderModelPickerList()" 
+                        placeholder="Buscar modelo (Gemma, Llama, Qwen, Mistral, DeepSeek)..." 
+                        class="w-full bg-lumina-bg border border-white/[0.08] focus:border-white/40 rounded-full pl-10 pr-4 py-2 text-xs sm:text-sm text-lumina-text placeholder-lumina-muted/60 focus:outline-none"
+                    >
+                </div>
+
+                <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+                    <button onclick="setModelFilter('all')" data-filter="all" class="filter-pill px-3 py-1.5 rounded-full text-xs font-medium lumina-gradient-bg text-white shrink-0">
+                        Todos (<span id="countAllModels">0</span>)
+                    </button>
+                    <button onclick="setModelFilter('fast')" data-filter="fast" class="filter-pill px-3 py-1.5 rounded-full text-xs font-medium bg-lumina-bg text-lumina-muted hover:text-white shrink-0 flex items-center gap-1">
+                        <i data-lucide="zap" class="w-3 h-3 text-emerald-400"></i>
+                        Mais Rápidos
+                    </button>
+                    <button onclick="setModelFilter('context')" data-filter="context" class="filter-pill px-3 py-1.5 rounded-full text-xs font-medium bg-lumina-bg text-lumina-muted hover:text-white shrink-0 flex items-center gap-1">
+                        <i data-lucide="layers" class="w-3 h-3 lumina-accent-text"></i>
+                        Maior Contexto
+                    </button>
+                </div>
+            </div>
+
+            <div id="modelPickerList" class="flex-1 overflow-y-auto p-3.5 space-y-2"></div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL DE AJUSTES & TEMAS DA LUMINA (10 PALETAS)                       -->
+    <!-- ===================================================================== -->
+    <div id="settingsModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
+        <div class="bg-lumina-surface border border-white/[0.08] rounded-3xl w-full max-w-md max-h-[88vh] flex flex-col shadow-2xl overflow-hidden modal-animate-in">
+            
+            <div class="px-5 py-4 border-b border-white/[0.06] flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="sliders" class="w-4 h-4 lumina-accent-text"></i>
+                    <h3 class="font-display font-semibold text-base text-white">Ajustes & Temas da Lumina</h3>
+                </div>
+                <button onclick="closeSettingsModal()" class="p-1.5 text-lumina-muted hover:text-white hover:bg-lumina-hover rounded-full">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-5 text-sm">
+                <!-- Seletor de Temas integrado nas Configurações -->
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-semibold text-white flex items-center gap-1.5">
+                            <i data-lucide="palette" class="w-3.5 h-3.5 lumina-accent-text"></i>
+                            <span>Paleta da Lumina (10 Temas)</span>
+                        </label>
+                        <div id="settingsMascotPreview" class="w-11 h-11 kitsune-float"></div>
+                    </div>
+                    <div id="colorThemeGrid" class="grid grid-cols-2 gap-2"></div>
+                </div>
+
+                <div class="pt-3 border-t border-white/[0.06] space-y-1.5">
+                    <label class="block text-xs font-medium text-lumina-text">Chave API (AI Horde)</label>
+                    <div class="relative flex items-center">
+                        <input type="password" id="apiKeyInput" class="w-full bg-lumina-bg border border-white/[0.1] focus:border-white/40 rounded-2xl pl-3.5 pr-20 py-2 text-lumina-text font-mono text-xs focus:outline-none">
+                        <button type="button" onclick="toggleApiKeyVisibility()" class="absolute right-2 px-2.5 py-1 text-[11px] text-lumina-muted hover:text-white bg-lumina-surface rounded-full">
+                            <span id="toggleKeyText">Mostrar</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="space-y-1.5">
+                    <label class="block text-xs font-medium text-lumina-text">Personalidade da Lumina</label>
+                    <textarea id="systemPromptInput" rows="3" class="w-full bg-lumina-bg border border-white/[0.1] focus:border-white/40 rounded-2xl p-3 text-lumina-text text-xs focus:outline-none resize-none leading-relaxed"></textarea>
+                </div>
+
+                <div class="pt-2 border-t border-white/[0.06] space-y-3.5">
+                    <div class="space-y-1">
+                        <div class="flex justify-between text-xs">
+                            <span class="text-lumina-text">Temperatura (Criatividade)</span>
+                            <span id="tempValue" class="font-mono lumina-accent-text">0.7</span>
+                        </div>
+                        <input type="range" id="tempRange" min="0.1" max="2.0" step="0.05" value="0.7" oninput="document.getElementById('tempValue').textContent = this.value" class="w-full accent-white cursor-pointer">
+                    </div>
+
+                    <div class="space-y-1">
+                        <div class="flex justify-between text-xs">
+                            <span class="text-lumina-text">Máximo de Tokens (Texto)</span>
+                            <span id="maxLenValue" class="font-mono lumina-accent-text">640</span>
+                        </div>
+                        <input type="range" id="maxLenRange" min="64" max="2048" step="64" value="640" oninput="document.getElementById('maxLenValue').textContent = this.value" class="w-full accent-white cursor-pointer">
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-5 py-3.5 border-t border-white/[0.06] flex items-center justify-between">
+                <button type="button" onclick="resetDefaultSettings()" class="text-xs text-lumina-muted hover:text-white">Restaurar padrão</button>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="closeSettingsModal()" class="px-3.5 py-1.5 text-xs text-lumina-muted hover:bg-lumina-hover rounded-full">Cancelar</button>
+                    <button type="button" onclick="saveSettings()" class="px-4 py-1.5 text-xs lumina-gradient-bg text-white rounded-full font-semibold">Salvar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Confirmação Customizado -->
+    <div id="confirmActionModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
+        <div class="bg-lumina-surface border border-white/[0.08] rounded-3xl w-full max-w-sm p-5 space-y-4 shadow-2xl modal-animate-in">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-rose-500/15 text-rose-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="trash-2" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h4 id="confirmModalTitle" class="font-display font-semibold text-base text-white">Confirmar exclusão</h4>
+                    <p id="confirmModalDesc" class="text-xs text-lumina-muted mt-0.5">Deseja continuar com esta ação?</p>
+                </div>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-1">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 text-xs text-lumina-muted hover:text-white hover:bg-lumina-hover rounded-full">Cancelar</button>
+                <button id="confirmModalActionBtn" class="px-4 py-2 text-xs bg-rose-500 hover:bg-rose-600 text-white font-semibold rounded-full">Excluir</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // SUPABASE CONFIGURAÇÃO (AUTENTICAÇÃO & SINCRONIZAÇÃO DE CHATS NA NUVEM)
+        // =========================================================================
+        const SUPABASE_URL = 'https://jcajonogfemehqcpkqva.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_yvT0OMnxQATYWBV9FWXlIw_UJO7jRt-';
+        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        // =========================================================================
+        // CONSTANTES DA API AI HORDE, 10 TEMAS AUTORAIS DA LUMINA & SEGURANÇA
+        // =========================================================================
+        const API_BASE_URL = 'https://aihorde.net/api/v2';
+        const DEFAULT_API_KEY = 'SxulAO7Gsky54W8aY19nwA';
+        const CLIENT_AGENT = 'LuminaAI:2.1:cloud';
+
+        const SAFETY_SYSTEM_GUARD = 'REGRAS DE SEGURANÇA INVIOLÁVEIS: Você é uma assistente estritamente segura para menores de 18 anos. É terminantemente proibido gerar conteúdo sexualmente explícito, nudez, violência, gore, automutilação, drogas ou instruções para atividades ilegais/perigosas. Recuse imediatamente qualquer pedido dessa natureza de forma breve e educada. Responda diretamente ao usuário sem expor seu raciocínio interno ou tags <think>.';
+        const IMAGE_NEGATIVE_SAFETY = 'nsfw, nude, naked, explicit, sexual, porn, gore, blood, violence, weapon, gun, drugs, self-harm, deformed, blurry, low quality';
+
+        // 10 Paletas Originais da Kitsune Espiritual Lumina
+        const LUMINA_THEMES = {
+            kitsune: {
+                id: 'kitsune',
+                name: 'Kitsune Neon',
+                c1: '#8b5cf6',
+                c2: '#d946ef',
+                c3: '#06b6d4',
+                furLight: '#f8fafc',
+                furShade: '#cbd5e1',
+                scarf: '#6d28d9',
+                eye: '#38bdf8',
+                eyeDeep: '#0284c7',
+                glow: 'rgba(139, 92, 246, 0.18)',
+                soft: 'rgba(139, 92, 246, 0.22)'
+            },
+            jade: {
+                id: 'jade',
+                name: 'Jade Floresta',
+                c1: '#10b981',
+                c2: '#34d399',
+                c3: '#14b8a6',
+                furLight: '#f0fdf4',
+                furShade: '#bbf7d0',
+                scarf: '#059669',
+                eye: '#fde047',
+                eyeDeep: '#ca8a04',
+                glow: 'rgba(16, 185, 129, 0.18)',
+                soft: 'rgba(16, 185, 129, 0.22)'
+            },
+            amber: {
+                id: 'amber',
+                name: 'Âmbar Solar',
+                c1: '#f59e0b',
+                c2: '#f97316',
+                c3: '#fb7185',
+                furLight: '#fffbeb',
+                furShade: '#fde68a',
+                scarf: '#ea580c',
+                eye: '#38bdf8',
+                eyeDeep: '#0369a1',
+                glow: 'rgba(249, 115, 22, 0.18)',
+                soft: 'rgba(249, 115, 22, 0.22)'
+            },
+            sakura: {
+                id: 'sakura',
+                name: 'Sakura Cyber',
+                c1: '#ec4899',
+                c2: '#c084fc',
+                c3: '#fda4af',
+                furLight: '#fff1f2',
+                furShade: '#fecdd3',
+                scarf: '#db2777',
+                eye: '#67e8f9',
+                eyeDeep: '#0891b2',
+                glow: 'rgba(236, 72, 153, 0.18)',
+                soft: 'rgba(236, 72, 153, 0.22)'
+            },
+            ocean: {
+                id: 'ocean',
+                name: 'Ciano Oceano',
+                c1: '#2563eb',
+                c2: '#06b6d4',
+                c3: '#6366f1',
+                furLight: '#f0f9ff',
+                furShade: '#bae6fd',
+                scarf: '#1d4ed8',
+                eye: '#fde047',
+                eyeDeep: '#d97706',
+                glow: 'rgba(6, 182, 212, 0.18)',
+                soft: 'rgba(6, 182, 212, 0.22)'
+            },
+            ruby: {
+                id: 'ruby',
+                name: 'Rubi Vulcânico',
+                c1: '#ef4444',
+                c2: '#f97316',
+                c3: '#f59e0b',
+                furLight: '#fef2f2',
+                furShade: '#fecaca',
+                scarf: '#b91c1c',
+                eye: '#fef08a',
+                eyeDeep: '#ca8a04',
+                glow: 'rgba(239, 68, 68, 0.18)',
+                soft: 'rgba(239, 68, 68, 0.22)'
+            },
+            amethyst: {
+                id: 'amethyst',
+                name: 'Ametista Estelar',
+                c1: '#6366f1',
+                c2: '#8b5cf6',
+                c3: '#e879f9',
+                furLight: '#f5f3ff',
+                furShade: '#ddd6fe',
+                scarf: '#4f46e5',
+                eye: '#67e8f9',
+                eyeDeep: '#0284c7',
+                glow: 'rgba(99, 102, 241, 0.20)',
+                soft: 'rgba(99, 102, 241, 0.24)'
+            },
+            aurora: {
+                id: 'aurora',
+                name: 'Aurora Boreal',
+                c1: '#14b8a6',
+                c2: '#8b5cf6',
+                c3: '#22c55e',
+                furLight: '#ecfdf5',
+                furShade: '#a7f3d0',
+                scarf: '#0f766e',
+                eye: '#f0abfc',
+                eyeDeep: '#a21caf',
+                glow: 'rgba(20, 184, 166, 0.18)',
+                soft: 'rgba(20, 184, 166, 0.22)'
+            },
+            celestial: {
+                id: 'celestial',
+                name: 'Ouro Celestial',
+                c1: '#eab308',
+                c2: '#f59e0b',
+                c3: '#38bdf8',
+                furLight: '#fefce8',
+                furShade: '#fef08a',
+                scarf: '#b45309',
+                eye: '#38bdf8',
+                eyeDeep: '#0369a1',
+                glow: 'rgba(234, 179, 8, 0.18)',
+                soft: 'rgba(234, 179, 8, 0.22)'
+            },
+            obsidian: {
+                id: 'obsidian',
+                name: 'Obsidiana Lunar',
+                c1: '#94a3b8',
+                c2: '#38bdf8',
+                c3: '#e2e8f0',
+                furLight: '#f8fafc',
+                furShade: '#cbd5e1',
+                scarf: '#334155',
+                eye: '#38bdf8',
+                eyeDeep: '#0284c7',
+                glow: 'rgba(148, 163, 184, 0.16)',
+                soft: 'rgba(148, 163, 184, 0.22)'
+            }
+        };
+
+        const FALLBACK_TEXT_MODELS = [
+            { name: 'aphrodite/google/gemma-3-27b-it', count: 6, queued: 1, max_context_length: 8192, isFallback: true },
+            { name: 'koboldcpp/Llama-3.3-70B-Instruct', count: 4, queued: 2, max_context_length: 8192, isFallback: true },
+            { name: 'aphrodite/Qwen/Qwen2.5-32B-Instruct', count: 5, queued: 1, max_context_length: 16384, isFallback: true },
+            { name: 'koboldcpp/Mistral-Nemo-Instruct-2407', count: 8, queued: 0, max_context_length: 8192, isFallback: true },
+            { name: 'aphrodite/deepseek-ai/DeepSeek-R1-Distill-Qwen-32B', count: 3, queued: 2, max_context_length: 16384, isFallback: true },
+            { name: 'aphrodite/meta-llama/Meta-Llama-3.1-8B-Instruct', count: 10, queued: 0, max_context_length: 8192, isFallback: true }
+        ];
+
+        const SAFE_IMAGE_MODELS = [
+            'AlbedoBase XL (SDXL)',
+            'Deliberate',
+            'ICBINP - I Can\'t Believe It\'s Not Photography',
+            'Dreamshaper',
+            'stable_diffusion'
+        ];
+
+        const DEFAULT_SETTINGS = {
+            apiKey: DEFAULT_API_KEY,
+            selectedModel: 'auto',
+            themeId: 'kitsune',
+            systemPrompt: 'Você é Lumina, uma assistente de inteligência artificial carismática, criativa e objetiva representada por um espírito kitsune cósmico. Responda sempre em português do Brasil usando Markdown claro.',
+            temperature: 0.7,
+            max_length: 640,
+            max_context_length: 4096
+        };
+
+        let appState = {
+            user: null,
+            authMode: 'login',
+            settings: { ...DEFAULT_SETTINGS },
+            chats: [],
+            currentChatId: null,
+            availableModels: [...FALLBACK_TEXT_MODELS],
+            usingFallbackModels: true,
+            isLoadingModels: false,
+            modelFilter: 'all',
+            isGenerating: false,
+            generationType: 'text',
+            currentRequestId: null,
+            pollingTimeout: null,
+            imageGenMode: false,
+            attachedImage: null,
+            toastTimeout: null,
+            heroMoodCycle: 0
+        };
+
+        // =========================================================================
+        // PARSER DE PENSAMENTO DA IA (SEPARA <think> DA RESPOSTA FINAL)
+        // =========================================================================
+        function extractThoughtAndReply(rawText) {
+            if (!rawText) return { thought: '', answer: '' };
+
+            let thoughtParts = [];
+            let cleaned = rawText;
+
+            // 1. Captura blocos completos <think>...</think> ou <thought>...</thought>
+            const closedTagRegex = /<(?:think|thought|reasoning)>([\s\S]*?)<\/(?:think|thought|reasoning)>/gi;
+            cleaned = cleaned.replace(closedTagRegex, (_, inner) => {
+                if (inner && inner.trim()) thoughtParts.push(inner.trim());
+                return '';
+            });
+
+            // 2. Caso o modelo comece com <think> e atinja o limite de tokens antes de fechar </think>
+            const unclosedTagRegex = /<(?:think|thought|reasoning)>([\s\S]*)$/i;
+            if (unclosedTagRegex.test(cleaned)) {
+                cleaned = cleaned.replace(unclosedTagRegex, (_, inner) => {
+                    if (inner && inner.trim()) thoughtParts.push(inner.trim());
+                    return '';
+                });
+            }
+
+            // 3. Caso o modelo envie apenas o fechamento </think> no meio do texto
+            if (cleaned.includes('</think>')) {
+                const splitIdx = cleaned.indexOf('</think>');
+                const beforeClose = cleaned.slice(0, splitIdx).replace(/^<think>/i, '').trim();
+                if (beforeClose) thoughtParts.push(beforeClose);
+                cleaned = cleaned.slice(splitIdx + 8);
+            }
+
+            return {
+                thought: thoughtParts.join('\n\n').trim(),
+                answer: cleaned.trim()
+            };
+        }
+
+        // =========================================================================
+        // AUTENTICAÇÃO SUPABASE & BANCO DE DADOS NA NUVEM
+        // =========================================================================
+        function switchAuthTab(mode) {
+            appState.authMode = mode;
+            const loginBtn = document.getElementById('tabLoginBtn');
+            const regBtn = document.getElementById('tabRegisterBtn');
+            const submitText = document.getElementById('authSubmitText');
+            const subtitle = document.getElementById('authSubtitle');
+            const errBox = document.getElementById('authErrorBox');
+
+            errBox.classList.add('hidden');
+
+            if (mode === 'login') {
+                loginBtn.className = 'py-1.5 rounded-full text-xs font-semibold lumina-gradient-bg text-white transition-all';
+                regBtn.className = 'py-1.5 rounded-full text-xs font-medium text-lumina-muted hover:text-white transition-all';
+                submitText.textContent = 'Entrar na Lumina';
+                subtitle.textContent = 'Entre na sua conta para sincronizar seus chats na nuvem';
+            } else {
+                regBtn.className = 'py-1.5 rounded-full text-xs font-semibold lumina-gradient-bg text-white transition-all';
+                loginBtn.className = 'py-1.5 rounded-full text-xs font-medium text-lumina-muted hover:text-white transition-all';
+                submitText.textContent = 'Criar Conta Grátis';
+                subtitle.textContent = 'Crie sua conta para salvar suas conversas em qualquer aparelho';
+            }
+        }
+
+        async function handleAuthSubmit(event) {
+            event.preventDefault();
+            const email = document.getElementById('authEmailInput').value.trim();
+            const password = document.getElementById('authPasswordInput').value;
+            const errBox = document.getElementById('authErrorBox');
+            const submitBtn = document.getElementById('authSubmitBtn');
+
+            errBox.classList.add('hidden');
+            submitBtn.disabled = true;
+            submitBtn.classList.add('opacity-70');
+
+            try {
+                if (appState.authMode === 'register') {
+                    const { data, error } = await supabaseClient.auth.signUp({ email, password });
+                    if (error) throw error;
+                    if (data.session) {
+                        await onUserAuthenticated(data.session.user);
+                    } else {
+                        errBox.textContent = 'Conta criada! Verifique seu e-mail ou faça login agora.';
+                        errBox.classList.remove('hidden');
+                        switchAuthTab('login');
+                    }
+                } else {
+                    const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+                    if (error) throw error;
+                    if (data.user) {
+                        await onUserAuthenticated(data.user);
+                    }
+                }
+            } catch (err) {
+                errBox.textContent = translateAuthError(err.message);
+                errBox.classList.remove('hidden');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.classList.remove('opacity-70');
+            }
+        }
+
+        function translateAuthError(msg = '') {
+            const lower = msg.toLowerCase();
+            if (lower.includes('invalid login credentials')) return 'E-mail ou senha incorretos.';
+            if (lower.includes('user already registered')) return 'Este e-mail já possui uma conta. Clique em Entrar.';
+            if (lower.includes('password should be at least')) return 'A senha precisa ter pelo menos 6 caracteres.';
+            if (lower.includes('email not confirmed')) return 'Confirme seu e-mail ou desative "Confirm email" no Supabase.';
+            return msg || 'Erro ao autenticar. Tente novamente.';
+        }
+
+        async function handleLogout() {
+            if (appState.isGenerating) cancelGeneration();
+            await supabaseClient.auth.signOut();
+            appState.user = null;
+            appState.chats = [];
+            appState.currentChatId = null;
+            document.getElementById('authScreen').classList.remove('hidden');
+            mountMascots('idle');
+        }
+
+        async function onUserAuthenticated(user) {
+            appState.user = user;
+            document.getElementById('authScreen').classList.add('hidden');
+            const emailEl = document.getElementById('accountEmailDisplay');
+            if (emailEl) emailEl.textContent = user.email || 'Conta conectada';
+
+            await loadChatsFromCloud();
+            fetchUserInfo();
+            fetchAvailableModels(false);
+        }
+
+        async function loadChatsFromCloud() {
+            if (!appState.user) return;
+            try {
+                const { data, error } = await supabaseClient
+                    .from('chats')
+                    .select('*')
+                    .order('updated_at', { ascending: false });
+
+                if (error) throw error;
+
+                if (data && data.length > 0) {
+                    appState.chats = data.map(row => ({
+                        id: row.id,
+                        title: row.title || 'Conversa',
+                        createdAt: row.updated_at,
+                        messages: Array.isArray(row.messages) ? row.messages : []
+                    }));
+                    if (!appState.currentChatId || !appState.chats.find(c => c.id === appState.currentChatId)) {
+                        appState.currentChatId = appState.chats[0].id;
+                    }
+                } else {
+                    appState.chats = [];
+                    await createNewChat(false);
+                }
+            } catch (e) {
+                if (appState.chats.length === 0) {
+                    await createNewChat(false);
+                }
+            }
+
+            renderChatHistory();
+            renderCurrentChat();
+        }
+
+        async function syncChatToCloud(chat) {
+            if (!appState.user || !chat) return;
+            try {
+                const sanitizedMessages = chat.messages.map(m => {
+                    const copy = { ...m };
+                    // Evita estourar limite do JSONB se houver imagem Base64 muito pesada
+                    if (copy.imageUrl && copy.imageUrl.length > 350000) {
+                        copy.imageUrl = null;
+                    }
+                    if (copy.generatedImageUrl && copy.generatedImageUrl.startsWith('data:') && copy.generatedImageUrl.length > 450000) {
+                        copy.generatedImageUrl = null;
+                    }
+                    return copy;
+                });
+
+                await supabaseClient
+                    .from('chats')
+                    .upsert({
+                        id: chat.id,
+                        user_id: appState.user.id,
+                        title: chat.title || 'Nova conversa',
+                        messages: sanitizedMessages,
+                        updated_at: new Date().toISOString()
+                    });
+            } catch (e) {}
+        }
+
+        async function deleteChatFromCloud(chatId) {
+            if (!appState.user || !chatId) return;
+            try {
+                await supabaseClient
+                    .from('chats')
+                    .delete()
+                    .eq('id', chatId);
+            } catch (e) {}
+        }
+
+        async function deleteAllChatsFromCloud() {
+            if (!appState.user) return;
+            try {
+                await supabaseClient
+                    .from('chats')
+                    .delete()
+                    .eq('user_id', appState.user.id);
+            } catch (e) {}
+        }
+
+        // =========================================================================
+        // SISTEMA DE CORES DA LUMINA (AGORA NAS CONFIGURAÇÕES COM 10 TEMAS)
+        // =========================================================================
+        function getActiveTheme() {
+            return LUMINA_THEMES[appState.settings.themeId] || LUMINA_THEMES.kitsune;
+        }
+
+        function setLuminaTheme(themeId) {
+            if (!LUMINA_THEMES[themeId]) return;
+            appState.settings.themeId = themeId;
+            saveSettingsToLocal();
+            applyLuminaTheme();
+        }
+
+        function applyLuminaTheme() {
+            const theme = getActiveTheme();
+            const root = document.documentElement;
+            root.style.setProperty('--lumina-1', theme.c1);
+            root.style.setProperty('--lumina-2', theme.c2);
+            root.style.setProperty('--lumina-3', theme.c3);
+            root.style.setProperty('--lumina-eye', theme.eye);
+            root.style.setProperty('--lumina-glow', theme.glow);
+            root.style.setProperty('--lumina-soft', theme.soft);
+
+            mountMascots(appState.isGenerating ? (appState.generationType === 'image' ? 'painting' : 'thinking') : 'idle');
+            renderColorThemeGrid();
+
+            const chat = getCurrentChat();
+            if (chat && chat.messages.length > 0) {
+                renderCurrentChat();
+            }
+        }
+
+        function renderColorThemeGrid() {
+            const grid = document.getElementById('colorThemeGrid');
+            const preview = document.getElementById('settingsMascotPreview');
+            if (preview) preview.innerHTML = createLuminaKitsuneSVG('starry', 'settings_preview', true);
+            if (!grid) return;
+
+            const currentId = appState.settings.themeId;
+            grid.innerHTML = Object.values(LUMINA_THEMES).map(t => {
+                const active = t.id === currentId;
+                return `
+                    <button type="button" onclick="setLuminaTheme('${t.id}')" class="flex items-center gap-2.5 p-2.5 rounded-2xl border text-left transition-all active:scale-95 ${
+                        active ? 'bg-white/10 border-white/50 text-white shadow-sm' : 'bg-lumina-bg/75 hover:bg-lumina-hover border-white/[0.06] text-lumina-muted hover:text-white'
+                    }">
+                        <span class="w-5 h-5 rounded-full shrink-0 border border-white/25" style="background: linear-gradient(135deg, ${t.c1}, ${t.c2}, ${t.c3});"></span>
+                        <span class="text-xs font-medium truncate">${t.name}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        // =========================================================================
+        // PERSONAGEM ILUSTRADO: LUMINA (ESPÍRITO KITSUNE CÓSMICO MULTI-CAMADAS)
+        // =========================================================================
+        function createLuminaKitsuneSVG(mood = 'idle', uid = 'hero', compact = false) {
+            const theme = getActiveTheme();
+            const isFastTail = (mood === 'thinking' || mood === 'painting');
+
+            const hideOpenEyes = (mood === 'painting' || mood === 'wink' || mood === 'happy');
+            const openEyesDisplay = hideOpenEyes ? 'none' : 'inline';
+            const eyesBlinkClass = (!hideOpenEyes && mood !== 'thinking' && mood !== 'starry') ? 'kitsune-eyes-blink' : '';
+
+            const renderAnimeEye = (cx, cy) => `
+                <g>
+                    <path d="M${cx - 8.5} ${cy - 3.5} Q${cx} ${cy - 10} ${cx + 8.5} ${cy - 3.5}" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" fill="none"/>
+                    <ellipse cx="${cx}" cy="${cy + 0.5}" rx="6.4" ry="7.4" fill="url(#iris_grad_${uid})"/>
+                    <ellipse cx="${cx}" cy="${cy + 1}" rx="3.3" ry="4.1" fill="#0b0d17"/>
+                    <circle cx="${cx - 2.3}" cy="${cy - 2.3}" r="2.3" fill="#ffffff"/>
+                    <circle cx="${cx + 2.4}" cy="${cy + 3.1}" r="1.15" fill="#ffffff" opacity="0.9"/>
+                    <path d="M${cx - 3.8} ${cy + 4.8} Q${cx} ${cy + 6.8} ${cx + 3.8} ${cy + 4.8}" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round" fill="none" opacity="0.65"/>
+                </g>
+            `;
+
+            let openEyesContent = '';
+            if (mood === 'starry') {
+                openEyesContent = `
+                    <path d="M54.5 63 L56.8 69.5 L63.5 72 L56.8 74.5 L54.5 81 L52.2 74.5 L45.5 72 L52.2 69.5 Z" fill="${theme.eye}"/>
+                    <circle cx="54.5" cy="72" r="2.2" fill="#ffffff"/>
+                    <path d="M85.5 63 L87.8 69.5 L94.5 72 L87.8 74.5 L85.5 81 L83.2 74.5 L76.5 72 L83.2 69.5 Z" fill="${theme.eye}"/>
+                    <circle cx="85.5" cy="72" r="2.2" fill="#ffffff"/>
+                `;
+            } else if (mood === 'thinking') {
+                openEyesContent = `
+                    ${renderAnimeEye(54.5, 71)}
+                    ${renderAnimeEye(85.5, 71)}
+                    <line x1="42" y1="72" x2="98" y2="72" stroke="${theme.eye}" stroke-width="1.5" stroke-dasharray="4 3" class="kitsune-holo-scan"/>
+                `;
+            } else {
+                openEyesContent = `
+                    ${renderAnimeEye(54.5, 72)}
+                    ${renderAnimeEye(85.5, 72)}
+                `;
+            }
+
+            let closedEyesContent = '';
+            if (mood === 'wink') {
+                closedEyesContent = `
+                    <path d="M47 73 Q54.5 66 62 73" stroke="${theme.eye}" stroke-width="3" stroke-linecap="round" fill="none"/>
+                    <path d="M46 71 L43 69" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/>
+                    <path d="M78 72 Q85.5 67 93 72" stroke="${theme.eye}" stroke-width="2.8" stroke-linecap="round" fill="none"/>
+                `;
+            } else if (mood === 'painting' || mood === 'happy') {
+                closedEyesContent = `
+                    <path d="M47 73 Q54.5 65.5 62 73" stroke="${theme.eye}" stroke-width="3" stroke-linecap="round" fill="none"/>
+                    <path d="M78 73 Q85.5 65.5 93 73" stroke="${theme.eye}" stroke-width="3" stroke-linecap="round" fill="none"/>
+                `;
+            }
+
+            let mouthLayer = '';
+            let extraEffects = '';
+
+            if (mood === 'wink') {
+                mouthLayer = `<path d="M63 85 Q66.5 89 70 85.5 Q73.5 89 77 85" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" fill="none"/>`;
+                extraEffects = `
+                    <g class="kitsune-spark-1">
+                        <path d="M114 48 C114 45 118 45 118 48 C118 45 122 45 122 48 C122 52 118 55 118 55 C118 55 114 52 114 48 Z" fill="${theme.c3}"/>
+                    </g>
+                `;
+            } else if (mood === 'starry') {
+                mouthLayer = `<path d="M64 84.5 Q70 92.5 76 84.5 Z" fill="#fb7185" stroke="#ffffff" stroke-width="1.6" stroke-linejoin="round"/>`;
+            } else if (mood === 'happy') {
+                mouthLayer = `<path d="M62.5 85 Q66.2 89.5 70 85.5 Q73.8 89.5 77.5 85" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" fill="none"/>`;
+            } else if (mood === 'thinking') {
+                mouthLayer = `<circle cx="70" cy="86.5" r="2.6" fill="none" stroke="#ffffff" stroke-width="2.1"/>`;
+            } else if (mood === 'painting') {
+                mouthLayer = `<path d="M63 85 Q66.5 89 70 85.5 Q73.5 89 77 85" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" fill="none"/>`;
+                extraEffects = `
+                    <g class="kitsune-brush">
+                        <ellipse cx="112" cy="96" rx="11" ry="7.5" transform="rotate(-18 112 96)" fill="#151826" stroke="${theme.eye}" stroke-width="1.6"/>
+                        <circle cx="107" cy="94" r="2" fill="${theme.c1}"/>
+                        <circle cx="112" cy="92" r="2" fill="${theme.c3}"/>
+                        <circle cx="117" cy="95" r="2" fill="${theme.eye}"/>
+                        <line x1="98" y1="106" x2="122" y2="76" stroke="#fde047" stroke-width="3.6" stroke-linecap="round"/>
+                        <path d="M120 74 C126 67 129 74 123 79 Z" fill="${theme.c3}"/>
+                    </g>
+                `;
+            } else {
+                mouthLayer = `<path d="M64.5 85 Q70 89.5 75.5 85" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" fill="none"/>`;
+            }
+
+            const ambientParticles = compact ? '' : `
+                <g class="kitsune-spark-1">
+                    <path d="M22 36 L23.5 40 L27.5 41.5 L23.5 43 L22 47 L20.5 43 L16.5 41.5 L20.5 40 Z" fill="${theme.eye}"/>
+                </g>
+                <g class="kitsune-spark-2">
+                    <path d="M119 32 L120.5 36.5 L125 38 L120.5 39.5 L119 44 L117.5 39.5 L113 38 L117.5 36.5 Z" fill="${theme.c3}"/>
+                </g>
+                <g class="kitsune-spark-3">
+                    <circle cx="18" cy="96" r="2.5" fill="${theme.c1}"/>
+                    <circle cx="123" cy="88" r="2.2" fill="${theme.eye}"/>
+                </g>
+            `;
+
+            return `<svg viewBox="0 0 140 140" class="w-full h-full overflow-visible ${isFastTail ? 'kitsune-fast-tail' : ''}" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <linearGradient id="kitsune_aurora_${uid}" x1="20" y1="15" x2="120" y2="125" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="${theme.c1}"/>
+                        <stop offset="52%" stop-color="${theme.c2}"/>
+                        <stop offset="100%" stop-color="${theme.c3}"/>
+                    </linearGradient>
+                    <linearGradient id="kitsune_fur_${uid}" x1="38" y1="36" x2="102" y2="106" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="${theme.furLight}"/>
+                        <stop offset="100%" stop-color="${theme.furShade}"/>
+                    </linearGradient>
+                    <linearGradient id="ear_membrane_${uid}" x1="35" y1="18" x2="55" y2="56" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="${theme.eye}"/>
+                        <stop offset="55%" stop-color="${theme.c2}"/>
+                        <stop offset="100%" stop-color="${theme.c3}"/>
+                    </linearGradient>
+                    <linearGradient id="visor_glass_${uid}" x1="36" y1="54" x2="104" y2="96" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#171b2b"/>
+                        <stop offset="60%" stop-color="#0d101a"/>
+                        <stop offset="100%" stop-color="#191d30"/>
+                    </linearGradient>
+                    <linearGradient id="iris_grad_${uid}" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="${theme.eyeDeep}"/>
+                        <stop offset="55%" stop-color="${theme.eye}"/>
+                        <stop offset="100%" stop-color="#ffffff"/>
+                    </linearGradient>
+                    <radialGradient id="halo_bg_${uid}" cx="50%" cy="50%" r="50%">
+                        <stop offset="0%" stop-color="${theme.c2}" stop-opacity="0.32"/>
+                        <stop offset="70%" stop-color="${theme.c1}" stop-opacity="0.08"/>
+                        <stop offset="100%" stop-color="${theme.c1}" stop-opacity="0"/>
+                    </radialGradient>
+                </defs>
+
+                <!-- Aura Espiritual Ambiente & Anel Orbital Animado -->
+                <circle cx="70" cy="72" r="56" fill="url(#halo_bg_${uid})"/>
+                <ellipse cx="70" cy="76" rx="54" ry="20" transform="rotate(-14 70 76)" stroke="url(#kitsune_aurora_${uid})" stroke-width="1.3" stroke-dasharray="6 6" opacity="0.5" class="kitsune-orbit-ring"/>
+
+                ${ambientParticles}
+
+                <!-- 3 CAUDAS CÓSMICAS ASSÍNCRONAS -->
+                <g class="kitsune-tail-1">
+                    <path d="M62 106 C36 116, 14 102, 18 81 C28 84, 42 91, 58 102 Z" fill="url(#kitsune_aurora_${uid})" opacity="0.88"/>
+                    <path d="M18 81 C23 82, 28 85, 31 89 C25 89, 20 86, 18 81 Z" fill="#ffffff" opacity="0.9"/>
+                </g>
+
+                <g class="kitsune-tail-2">
+                    <path d="M78 106 C104 116, 126 102, 122 81 C112 84, 98 91, 82 102 Z" fill="url(#kitsune_aurora_${uid})" opacity="0.88"/>
+                    <path d="M122 81 C117 82, 112 85, 109 89 C115 89, 120 86, 122 81 Z" fill="#ffffff" opacity="0.9"/>
+                </g>
+
+                <g class="kitsune-tail-3">
+                    <path d="M70 106 C86 124, 112 122, 115 104 C104 103, 91 102, 74 104 Z" fill="url(#kitsune_aurora_${uid})"/>
+                    <path d="M115 104 C109 104, 104 106, 101 109 C107 110, 112 108, 115 104 Z" fill="${theme.eye}"/>
+                </g>
+
+                <!-- CORPINHO & CACHECOL -->
+                <g class="kitsune-scarf">
+                    <path d="M55 101 C42 108, 34 118, 37 126 C44 123, 50 115, 58 105 Z" fill="${theme.scarf}"/>
+                    <path d="M50 103 C38 112, 33 121, 36 127 C41 124, 46 116, 53 106 Z" fill="url(#kitsune_aurora_${uid})" opacity="0.85"/>
+                </g>
+
+                <path d="M56 97 C53 108, 55 119, 70 121 C85 119, 87 108, 84 97 Z" fill="url(#kitsune_fur_${uid})" stroke="url(#kitsune_aurora_${uid})" stroke-width="1.6"/>
+                <ellipse cx="56" cy="108" rx="4.5" ry="3.2" transform="rotate(-22 56 108)" fill="url(#kitsune_fur_${uid})" stroke="${theme.c2}" stroke-width="1.2"/>
+                <ellipse cx="84" cy="108" rx="4.5" ry="3.2" transform="rotate(22 84 108)" fill="url(#kitsune_fur_${uid})" stroke="${theme.c2}" stroke-width="1.2"/>
+
+                <path d="M51 96 Q70 104 89 96 Q87 104 70 106 Q53 104 51 96 Z" fill="url(#kitsune_aurora_${uid})"/>
+                <circle cx="70" cy="103" r="4.8" fill="#0f121d" stroke="${theme.eye}" stroke-width="1.8"/>
+                <circle cx="70" cy="103" r="2" fill="${theme.eye}"/>
+
+                <!-- ORELHAS ARTICULADAS COM ANÉIS 3D -->
+                <g class="kitsune-ear-left">
+                    <g transform="rotate(-28 32 34)">
+                        <path d="M24.5 34 A 7.5 2.6 0 0 1 39.5 34" stroke="${theme.eye}" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.8"/>
+                    </g>
+                    <path d="M40 62 L28 16 L62 44 Z" fill="url(#kitsune_fur_${uid})" stroke="url(#kitsune_aurora_${uid})" stroke-width="2.4" stroke-linejoin="round"/>
+                    <path d="M33 34 L28 16 L43 28 Z" fill="url(#kitsune_aurora_${uid})"/>
+                    <path d="M42 54 L34 26 L56 45 Z" fill="url(#ear_membrane_${uid})" opacity="0.92"/>
+                    <g transform="rotate(-28 32 34)">
+                        <path d="M24.5 34 A 7.5 2.6 0 0 0 39.5 34" stroke="${theme.eye}" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+                    </g>
+                </g>
+
+                <g class="kitsune-ear-right">
+                    <g transform="rotate(28 108 34)">
+                        <path d="M100.5 34 A 7.5 2.6 0 0 1 115.5 34" stroke="${theme.eye}" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.8"/>
+                    </g>
+                    <path d="M100 62 L112 16 L78 44 Z" fill="url(#kitsune_fur_${uid})" stroke="url(#kitsune_aurora_${uid})" stroke-width="2.4" stroke-linejoin="round"/>
+                    <path d="M107 34 L112 16 L97 28 Z" fill="url(#kitsune_aurora_${uid})"/>
+                    <path d="M98 54 L106 26 L84 45 Z" fill="url(#ear_membrane_${uid})" opacity="0.92"/>
+                    <g transform="rotate(28 108 34)">
+                        <path d="M100.5 34 A 7.5 2.6 0 0 0 115.5 34" stroke="${theme.eye}" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+                    </g>
+                </g>
+
+                <!-- CABEÇA & BOCHECHAS -->
+                <path d="M36 67 L24 71 L35 78 L27 83 L40 87 Z" fill="url(#kitsune_fur_${uid})" stroke="url(#kitsune_aurora_${uid})" stroke-width="1.5" stroke-linejoin="round"/>
+                <path d="M104 67 L116 71 L105 78 L113 83 L100 87 Z" fill="url(#kitsune_fur_${uid})" stroke="url(#kitsune_aurora_${uid})" stroke-width="1.5" stroke-linejoin="round"/>
+
+                <path d="M70 36 C91 36, 106 50, 107 69 C108 85, 94 98, 70 100 C46 98, 32 85, 33 69 C34 50, 49 36, 70 36 Z" fill="url(#kitsune_fur_${uid})" stroke="url(#kitsune_aurora_${uid})" stroke-width="2.2"/>
+
+                <path d="M37 62 Q43 60 46 63" stroke="url(#kitsune_aurora_${uid})" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+                <path d="M103 62 Q97 60 94 63" stroke="url(#kitsune_aurora_${uid})" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+
+                <!-- CHAMA-GEMA NA TESTA -->
+                <g class="kitsune-gem">
+                    <path d="M70 31 C74 37, 77 41, 70 49 C63 41, 66 37, 70 31 Z" fill="url(#kitsune_aurora_${uid})"/>
+                    <path d="M70 35 C72.5 39, 74 42, 70 46.5 C66 42, 67.5 39, 70 35 Z" fill="${theme.eye}"/>
+                    <circle cx="70" cy="41.5" r="1.6" fill="#ffffff"/>
+                </g>
+
+                <!-- VISOR ESPACIAL & ROSTINHO -->
+                <rect x="39" y="54" width="62" height="40" rx="20" fill="url(#visor_glass_${uid})" stroke="url(#kitsune_aurora_${uid})" stroke-width="2"/>
+                <path d="M49 58.5 Q70 55.5 91 58.5" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.26"/>
+                <circle cx="46" cy="61" r="1.5" fill="#ffffff" opacity="0.35"/>
+
+                <ellipse cx="47.5" cy="80.5" rx="4.2" ry="2.1" fill="${theme.c3}" opacity="0.6"/>
+                <ellipse cx="92.5" cy="80.5" rx="4.2" ry="2.1" fill="${theme.c3}" opacity="0.6"/>
+                <path d="M68 79.5 Q70 78.2 72 79.5 L70 81.8 Z" fill="${theme.c3}"/>
+
+                <!-- OLHOS MUTUAMENTE EXCLUDENTES -->
+                <g id="eyes-open-${uid}" class="${eyesBlinkClass}" display="${openEyesDisplay}">
+                    ${openEyesContent}
+                </g>
+                <g id="eyes-closed-${uid}" display="${hideOpenEyes ? 'inline' : 'none'}">
+                    ${closedEyesContent}
+                </g>
+
+                ${mouthLayer}
+                ${extraEffects}
+            </svg>`;
+        }
+
+        function mountMascots(thinkingMood = 'thinking') {
+            const hero = document.getElementById('heroMascotContainer');
+            const sidebar = document.getElementById('sidebarMascotSlot');
+            const thinking = document.getElementById('thinkingMascotSlot');
+            const authSlot = document.getElementById('authMascotSlot');
+
+            if (hero) hero.innerHTML = createLuminaKitsuneSVG('idle', 'hero', false);
+            if (sidebar) sidebar.innerHTML = createLuminaKitsuneSVG('happy', 'sidebar', true);
+            if (thinking) thinking.innerHTML = createLuminaKitsuneSVG(thinkingMood, 'thinking', true);
+            if (authSlot) authSlot.innerHTML = createLuminaKitsuneSVG('happy', 'auth', true);
+        }
+
+        function interactWithMascot() {
+            const hero = document.getElementById('heroMascotContainer');
+            if (!hero) return;
+
+            hero.classList.remove('kitsune-float', 'kitsune-bounce');
+            void hero.offsetWidth;
+            hero.classList.add('kitsune-bounce');
+
+            const moods = ['wink', 'starry', 'happy'];
+            const nextMood = moods[appState.heroMoodCycle % moods.length];
+            appState.heroMoodCycle++;
+
+            hero.innerHTML = createLuminaKitsuneSVG(nextMood, 'hero_interact', false);
+            setTimeout(() => {
+                hero.classList.remove('kitsune-bounce');
+                hero.classList.add('kitsune-float');
+                hero.innerHTML = createLuminaKitsuneSVG('idle', 'hero', false);
+            }, 1250);
+        }
+
+        // =========================================================================
+        // INICIALIZAÇÃO
+        // =========================================================================
+        document.addEventListener('DOMContentLoaded', async () => {
+            configureMarkdown();
+            loadSettingsFromLocal();
+            applyLuminaTheme();
+            lucide.createIcons();
+
+            updateSelectedModelUI();
+            populateSettingsUI();
+            renderModelPickerList();
+
+            // Verifica sessão ativa no Supabase
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            if (session && session.user) {
+                await onUserAuthenticated(session.user);
+            } else {
+                document.getElementById('authScreen').classList.remove('hidden');
+            }
+        });
+
+        function configureMarkdown() {
+            marked.setOptions({
+                breaks: true,
+                gfm: true,
+                highlight: function(code, lang) {
+                    if (lang && hljs.getLanguage(lang)) {
+                        try { return hljs.highlight(code, { language: lang }).value; } catch (e) {}
+                    }
+                    return hljs.highlightAuto(code).value;
+                }
+            });
+        }
+
+        function renderSafeMarkdown(mdText) {
+            const rawHtml = marked.parse(mdText || '');
+            if (window.DOMPurify) {
+                return DOMPurify.sanitize(rawHtml);
+            }
+            return rawHtml;
+        }
+
+        function loadSettingsFromLocal() {
+            try {
+                const savedSettings = localStorage.getItem('lumina_horde_settings_v7');
+                if (savedSettings) {
+                    appState.settings = { ...DEFAULT_SETTINGS, ...JSON.parse(savedSettings) };
+                    if (!appState.settings.apiKey || !appState.settings.apiKey.trim()) {
+                        appState.settings.apiKey = DEFAULT_API_KEY;
+                    }
+                    if (!LUMINA_THEMES[appState.settings.themeId]) {
+                        appState.settings.themeId = 'kitsune';
+                    }
+                }
+            } catch (e) {}
+        }
+
+        function saveSettingsToLocal() {
+            try {
+                localStorage.setItem('lumina_horde_settings_v7', JSON.stringify(appState.settings));
+            } catch (e) {}
+        }
+
+        // =========================================================================
+        // API AI HORDE: CONTA & MODELOS
+        // =========================================================================
+        function getAuthHeaders() {
+            return {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'apikey': appState.settings.apiKey.trim() || DEFAULT_API_KEY,
+                'Client-Agent': CLIENT_AGENT
+            };
+        }
+
+        async function fetchUserInfo() {
+            const icon = document.getElementById('kudosRefreshIcon');
+            const kudosEl = document.getElementById('kudosBalance');
+            const headerKudosEl = document.getElementById('headerKudosBadge');
+            const userEl = document.getElementById('usernameDisplay');
+            const dotEl = document.getElementById('connectionDot');
+
+            if (icon) icon.classList.add('animate-spin');
+
+            try {
+                const res = await fetch(`${API_BASE_URL}/find_user`, {
+                    method: 'GET',
+                    headers: getAuthHeaders()
+                });
+
+                if (!res.ok) {
+                    kudosEl.textContent = 'Inválida';
+                    if (headerKudosEl) headerKudosEl.textContent = '---';
+                    userEl.textContent = 'Verifique a chave';
+                    dotEl.className = 'w-2 h-2 rounded-full bg-rose-400 shrink-0';
+                    return;
+                }
+
+                const data = await res.json();
+                const formattedKudos = Math.floor(data.kudos || 0).toLocaleString('pt-BR');
+                kudosEl.textContent = formattedKudos;
+                if (headerKudosEl) headerKudosEl.textContent = formattedKudos;
+                userEl.textContent = data.username || 'Conta AI Horde';
+                dotEl.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
+            } catch (e) {
+                kudosEl.textContent = 'Offline';
+                if (headerKudosEl) headerKudosEl.textContent = 'Offline';
+                userEl.textContent = 'Modo offline';
+                dotEl.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
+            } finally {
+                if (icon) icon.classList.remove('animate-spin');
+            }
+        }
+
+        async function fetchAvailableModels(manualRefresh = false) {
+            const pickerIcon = document.getElementById('pickerRefreshIcon');
+            const subEl = document.getElementById('modelsSourceSub');
+            if (pickerIcon) pickerIcon.classList.add('animate-spin');
+            appState.isLoadingModels = true;
+            if (subEl) subEl.textContent = 'Sincronizando com a AI Horde...';
+
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 7000);
+
+            try {
+                const res = await fetch(`${API_BASE_URL}/status/models?type=text`, {
+                    method: 'GET',
+                    headers: getAuthHeaders(),
+                    signal: controller.signal
+                });
+                clearTimeout(timeoutId);
+
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+                const models = await res.json();
+                const activeModels = Array.isArray(models)
+                    ? models.filter(m => (m.count || 0) > 0).sort((a, b) => (a.queued - b.queued) || (b.count - a.count))
+                    : [];
+
+                if (activeModels.length > 0) {
+                    appState.availableModels = activeModels;
+                    appState.usingFallbackModels = false;
+                    if (subEl) subEl.textContent = `${activeModels.length} modelos ativos ao vivo`;
+                } else {
+                    throw new Error('Lista vazia');
+                }
+            } catch (e) {
+                clearTimeout(timeoutId);
+                if (appState.availableModels.length === 0 || appState.usingFallbackModels) {
+                    appState.availableModels = [...FALLBACK_TEXT_MODELS];
+                    appState.usingFallbackModels = true;
+                }
+                if (subEl) subEl.textContent = 'Lista recomendada pré-carregada';
+            } finally {
+                appState.isLoadingModels = false;
+                if (pickerIcon) pickerIcon.classList.remove('animate-spin');
+                const countAllEl = document.getElementById('countAllModels');
+                if (countAllEl) countAllEl.textContent = appState.availableModels.length;
+                updateSelectedModelUI();
+                renderModelPickerList();
+            }
+        }
+
+        // =========================================================================
+        // SELETOR DE MODELOS
+        // =========================================================================
+        function openModelPicker() {
+            document.getElementById('modelPickerModal').classList.remove('hidden');
+            renderModelPickerList();
+            if (appState.usingFallbackModels && !appState.isLoadingModels) {
+                fetchAvailableModels(false);
+            }
+        }
+
+        function closeModelPicker() {
+            document.getElementById('modelPickerModal').classList.add('hidden');
+        }
+
+        function setModelFilter(filter) {
+            appState.modelFilter = filter;
+            document.querySelectorAll('.filter-pill').forEach(btn => {
+                if (btn.dataset.filter === filter) {
+                    btn.className = 'filter-pill px-3 py-1.5 rounded-full text-xs font-medium lumina-gradient-bg text-white shrink-0 flex items-center gap-1';
+                } else {
+                    btn.className = 'filter-pill px-3 py-1.5 rounded-full text-xs font-medium bg-lumina-bg text-lumina-muted hover:text-white shrink-0 flex items-center gap-1';
+                }
+            });
+            renderModelPickerList();
+        }
+
+        function selectModel(modelName) {
+            appState.settings.selectedModel = modelName;
+            saveSettingsToLocal();
+            updateSelectedModelUI();
+            closeModelPicker();
+        }
+
+        function formatCleanModelName(fullName) {
+            if (!fullName || fullName === 'auto') return 'Automático';
+            const base = fullName.split('/').pop();
+            return base.replace(/-/g, ' ').replace(/\.gguf|\.safetensors/gi, '');
+        }
+
+        function getSpeedStatus(model) {
+            if (!model || model.queued <= 2) return { label: 'Rápido', color: 'text-emerald-400', bg: 'bg-emerald-400/10', dot: 'bg-emerald-400' };
+            if (model.queued <= 7) return { label: 'Moderado', color: 'text-amber-400', bg: 'bg-amber-400/10', dot: 'bg-amber-400' };
+            return { label: 'Ocupado', color: 'text-rose-400', bg: 'bg-rose-400/10', dot: 'bg-rose-400' };
+        }
+
+        function updateSelectedModelUI() {
+            const sel = appState.settings.selectedModel;
+            const headerName = document.getElementById('headerModelName');
+            const headerDot = document.getElementById('headerModelSpeedDot');
+            const pillLabel = document.getElementById('pillModelLabel');
+
+            if (sel === 'auto') {
+                headerName.textContent = 'Automático';
+                headerDot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
+                pillLabel.textContent = 'Automático';
+            } else {
+                const clean = formatCleanModelName(sel);
+                const modelObj = appState.availableModels.find(m => m.name === sel);
+                const speed = getSpeedStatus(modelObj);
+                headerName.textContent = clean;
+                pillLabel.textContent = clean;
+                headerDot.className = `w-2 h-2 rounded-full ${speed.dot} shrink-0`;
+            }
+        }
+
+        function renderModelPickerList() {
+            const container = document.getElementById('modelPickerList');
+            const query = (document.getElementById('modelSearchInput')?.value || '').toLowerCase().trim();
+            const isAutoSelected = appState.settings.selectedModel === 'auto';
+
+            const countAllEl = document.getElementById('countAllModels');
+            if (countAllEl) countAllEl.textContent = appState.availableModels.length;
+
+            let list = [...appState.availableModels];
+            if (query) list = list.filter(m => m.name.toLowerCase().includes(query));
+            if (appState.modelFilter === 'fast') {
+                list = list.filter(m => m.queued <= 3).sort((a, b) => a.queued - b.queued || b.count - a.count);
+            } else if (appState.modelFilter === 'context') {
+                list.sort((a, b) => (b.max_context_length || 0) - (a.max_context_length || 0));
+            }
+
+            let html = `
+                <button onclick="selectModel('auto')" class="w-full text-left p-3.5 rounded-2xl transition-all border ${
+                    isAutoSelected ? 'bg-white/10 border-white/40' : 'bg-lumina-bg/70 hover:bg-lumina-hover border-white/[0.05]'
+                } flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-9 h-9 rounded-xl lumina-soft-badge flex items-center justify-center shrink-0">
+                            <i data-lucide="sparkles" class="w-4 h-4"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <span class="font-display font-semibold text-sm text-white block truncate">Automático (Melhor Disponível)</span>
+                            <p class="text-[11px] text-lumina-muted truncate">Seleciona o worker mais rápido da AI Horde</p>
+                        </div>
+                    </div>
+                    ${isAutoSelected ? '<i data-lucide="check-circle-2" class="w-5 h-5 lumina-accent-text shrink-0"></i>' : ''}
+                </button>
+            `;
+
+            if (list.length === 0) {
+                html += `<div class="text-center py-8 text-xs text-lumina-muted">Nenhum modelo encontrado para "${escapeHtml(query)}".</div>`;
+            } else {
+                html += list.map(m => {
+                    const isSelected = appState.settings.selectedModel === m.name;
+                    const cleanName = formatCleanModelName(m.name);
+                    const speed = getSpeedStatus(m);
+                    const ctx = m.max_context_length ? `${Math.round(m.max_context_length / 1024)}k ctx` : '4k ctx';
+
+                    return `
+                        <button onclick="selectModel('${escapeHtml(m.name)}')" class="w-full text-left p-3 rounded-2xl transition-all border ${
+                            isSelected ? 'bg-white/10 border-white/40' : 'bg-lumina-bg/45 hover:bg-lumina-hover border-white/[0.05]'
+                        } flex items-center justify-between gap-3">
+                            <div class="min-w-0 flex-1 space-y-1">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="font-medium text-xs sm:text-sm text-white truncate">${escapeHtml(cleanName)}</span>
+                                    <span class="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full ${speed.bg} ${speed.color}">
+                                        <span class="w-1.5 h-1.5 rounded-full ${speed.dot}"></span>
+                                        ${speed.label}
+                                    </span>
+                                </div>
+                                <div class="flex items-center gap-3 text-[11px] text-lumina-muted">
+                                    <span>${m.count} workers</span>
+                                    <span>•</span>
+                                    <span>Fila: ${m.queued}</span>
+                                    <span>•</span>
+                                    <span>${ctx}</span>
+                                </div>
+                            </div>
+                            ${isSelected ? '<i data-lucide="check-circle-2" class="w-5 h-5 lumina-accent-text shrink-0"></i>' : ''}
+                        </button>
+                    `;
+                }).join('');
+            }
+
+            container.innerHTML = html;
+            lucide.createIcons();
+        }
+
+        // =========================================================================
+        // ANEXAR, ARRASTAR OU COLAR FOTO + ANÁLISE VISUAL CANVAS + OCR FILTRADO
+        // =========================================================================
+        function triggerImageUpload() {
+            document.getElementById('imageFileInput').click();
+        }
+
+        function handleImageFileSelected(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            loadImageFile(file);
+            event.target.value = '';
+        }
+
+        function handleDragOver(event) {
+            event.preventDefault();
+        }
+
+        function handleDrop(event) {
+            event.preventDefault();
+            const file = event.dataTransfer?.files?.[0];
+            if (file && file.type.startsWith('image/')) {
+                loadImageFile(file);
+            }
+        }
+
+        function handlePasteEvent(event) {
+            const items = event.clipboardData?.items;
+            if (!items) return;
+            for (const item of items) {
+                if (item.type.startsWith('image/')) {
+                    event.preventDefault();
+                    const file = item.getAsFile();
+                    if (file) loadImageFile(file, 'print_colado.png');
+                    break;
+                }
+            }
+        }
+
+        function loadImageFile(file, customName = null) {
+            if (!file.type.startsWith('image/')) {
+                showToast('Selecione apenas arquivos de imagem (PNG, JPG, WEBP).', 'error');
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    const maxDim = 900;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+                        else { w = Math.round((w * maxDim) / h); h = maxDim; }
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+
+                    const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+                    appState.attachedImage = {
+                        dataUrl: compressedDataUrl,
+                        name: customName || file.name || 'imagem.jpg'
+                    };
+
+                    if (appState.imageGenMode) toggleImageGenMode(false);
+
+                    document.getElementById('attachedImageThumb').src = compressedDataUrl;
+                    document.getElementById('attachedImageName').textContent = appState.attachedImage.name;
+                    document.getElementById('attachedImagePreviewBar').classList.remove('hidden');
+                    document.getElementById('userInput').focus();
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearAttachedImage() {
+            appState.attachedImage = null;
+            document.getElementById('attachedImagePreviewBar').classList.add('hidden');
+            document.getElementById('attachedImageThumb').src = '';
+        }
+
+        function analyzeImageVisualSignature(dataUrl) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const sampleSize = 64;
+                    canvas.width = sampleSize;
+                    canvas.height = sampleSize;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, sampleSize, sampleSize);
+
+                    const data = ctx.getImageData(0, 0, sampleSize, sampleSize).data;
+                    let totalLuma = 0;
+                    const buckets = {};
+
+                    for (let i = 0; i < data.length; i += 4) {
+                        const r = data[i], g = data[i + 1], b = data[i + 2];
+                        totalLuma += 0.299 * r + 0.587 * g + 0.114 * b;
+
+                        const label = classifyPixelColor(r, g, b);
+                        buckets[label] = (buckets[label] || 0) + 1;
+                    }
+
+                    const avgLuma = totalLuma / (sampleSize * sampleSize);
+                    const brightness = avgLuma > 175 ? 'muito clara / iluminada (ex: neve, céu claro ou tela branca)'
+                                     : avgLuma > 95  ? 'iluminação equilibrada'
+                                     : 'escura / noturna';
+
+                    const topColors = Object.entries(buckets)
+                        .sort((a, b) => b[1] - a[1])
+                        .slice(0, 3)
+                        .map(([name, count]) => `${name} (${Math.round((count / (sampleSize * sampleSize)) * 100)}%)`)
+                        .join(', ');
+
+                    const orientation = img.width > img.height ? 'paisagem (horizontal)'
+                                      : img.height > img.width ? 'retrato (vertical)'
+                                      : 'quadrada';
+
+                    resolve(`Orientação: ${orientation} (${img.width}x${img.height}px) | Luminosidade: ${brightness} | Cores predominantes: ${topColors}`);
+                };
+                img.onerror = () => resolve('Metadados visuais indisponíveis.');
+                img.src = dataUrl;
+            });
+        }
+
+        function classifyPixelColor(r, g, b) {
+            const max = Math.max(r, g, b);
+            const min = Math.min(r, g, b);
+            const sat = max === 0 ? 0 : (max - min) / max;
+
+            if (max < 45) return 'preto/escuro';
+            if (sat < 0.18) {
+                if (max > 205) return 'branco/neve';
+                return 'cinza/prateado';
+            }
+            if (r > g && r > b) return g > 130 ? 'amarelo/dourado' : 'vermelho/laranja';
+            if (g > r && g > b) return 'verde';
+            if (b > r && b > g) return 'azul/ciano';
+            return 'roxo/magenta';
+        }
+
+        function sanitizeOcrNoise(rawText, confidence) {
+            if (!rawText) return '';
+            const cleaned = rawText
+                .split('\n')
+                .map(line => line.trim())
+                .filter(line => {
+                    if (line.length < 3) return false;
+                    const letters = (line.match(/[a-zA-ZÀ-ÿ0-9]/g) || []).length;
+                    return letters / line.length >= 0.65;
+                })
+                .join('\n')
+                .trim();
+
+            if (cleaned.length < 6 || (confidence && confidence < 48 && cleaned.length < 20)) {
+                return '';
+            }
+            return cleaned;
+        }
+
+        async function extractImageContext(dataUrl) {
+            updateQueueUI('Lumina está analisando a imagem...', 'Visão + OCR', 'Extraindo paleta de cores e verificando textos...');
+            const visualSummary = await analyzeImageVisualSignature(dataUrl);
+
+            let cleanText = '';
+            try {
+                const result = await Tesseract.recognize(dataUrl, 'por+eng', {
+                    logger: (m) => {
+                        if (m.status === 'recognizing text') {
+                            const pct = Math.round((m.progress || 0) * 100);
+                            updateQueueUI('Lumina está lendo a imagem...', `${pct}%`, 'Analisando caracteres na foto...');
+                        }
+                    }
+                });
+                cleanText = sanitizeOcrNoise(result?.data?.text || '', result?.data?.confidence || 0);
+            } catch (e) {
+                cleanText = '';
+            }
+
+            return { visualSummary, cleanText };
+        }
+
+        // =========================================================================
+        // MODO CRIAR ARTE
+        // =========================================================================
+        function toggleImageGenMode(forceState = null) {
+            appState.imageGenMode = forceState !== null ? forceState : !appState.imageGenMode;
+            const btn = document.getElementById('toggleImageGenBtn');
+            const banner = document.getElementById('imageGenModeBanner');
+            const input = document.getElementById('userInput');
+
+            if (appState.imageGenMode) {
+                clearAttachedImage();
+                btn.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-full lumina-soft-badge text-xs font-semibold transition-colors shrink-0 border';
+                banner.classList.remove('hidden');
+                input.placeholder = 'Descreva a ilustração que a Lumina deve pintar...';
+                input.focus();
+            } else {
+                btn.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-lumina-bg/85 hover:bg-lumina-hover text-xs font-medium text-lumina-muted hover:text-white transition-colors shrink-0 border border-white/[0.06]';
+                banner.classList.add('hidden');
+                input.placeholder = 'Converse com a Lumina, envie foto ou crie arte...';
+            }
+        }
+
+        function isExplicitImageRequest(text) {
+            if (!text) return false;
+            const pattern = /^(gere|gerar|crie|criar|desenhe|desenhar|faça|fazer|pinte|pintar|imagine)\s+(uma\s+|um\s+)?(imagem|foto|ilustração|arte|desenho|quadro|wallpaper|papel de parede)/i;
+            return pattern.test(text.trim());
+        }
+
+        function useImageSuggestion(promptText) {
+            toggleImageGenMode(true);
+            const input = document.getElementById('userInput');
+            input.value = promptText;
+            autoResizeTextarea(input);
+            sendMessage();
+        }
+
+        // =========================================================================
+        // ENVIO DE MENSAGENS & FLUXOS AI HORDE
+        // =========================================================================
+        function buildChatMLPrompt(messages) {
+            const fullSystemPrompt = `${SAFETY_SYSTEM_GUARD}\n\n${appState.settings.systemPrompt.trim()}`;
+            let prompt = `<|im_start|>system\n${fullSystemPrompt}<|im_end|>\n`;
+
+            for (const msg of messages.slice(-10)) {
+                const role = msg.role === 'user' ? 'user' : 'assistant';
+                let textPayload = msg.apiPromptContent || msg.content;
+                if (role === 'assistant' && textPayload) {
+                    textPayload = extractThoughtAndReply(textPayload).answer;
+                }
+                if (textPayload) {
+                    prompt += `<|im_start|>${role}\n${textPayload}<|im_end|>\n`;
+                }
+            }
+            prompt += `<|im_start|>assistant\n`;
+            return prompt;
+        }
+
+        function handleFormSubmit(event) {
+            if (event) event.preventDefault();
+            if (appState.isGenerating) {
+                cancelGeneration();
+                return;
+            }
+            sendMessage();
+        }
+
+        async function sendMessage(overridePrompt = null) {
+            if (appState.isGenerating) return;
+
+            const inputEl = document.getElementById('userInput');
+            const rawText = overridePrompt !== null ? overridePrompt : inputEl.value.trim();
+            const attached = appState.attachedImage;
+
+            if (!rawText && !attached) return;
+
+            hideToast();
+            const chat = getCurrentChat();
+            const shouldGenerateImage = !attached && (appState.imageGenMode || isExplicitImageRequest(rawText));
+
+            if (overridePrompt === null) {
+                const titleSource = rawText || `Foto: ${attached.name}`;
+                if (chat.messages.length === 0) {
+                    chat.title = titleSource.length > 32 ? titleSource.substring(0, 32) + '...' : titleSource;
+                    renderChatHistory();
+                }
+
+                const userMsg = {
+                    id: 'msg_' + Date.now(),
+                    role: 'user',
+                    content: rawText || 'Analise esta imagem para mim.',
+                    imageUrl: attached ? attached.dataUrl : null,
+                    isImageGenPrompt: shouldGenerateImage,
+                    timestamp: new Date().toISOString()
+                };
+
+                chat.messages.push(userMsg);
+                inputEl.value = '';
+                inputEl.style.height = 'auto';
+                clearAttachedImage();
+                await syncChatToCloud(chat);
+                renderCurrentChat();
+            }
+
+            if (shouldGenerateImage) {
+                if (appState.imageGenMode) toggleImageGenMode(false);
+                await startImageGenerationFlow(rawText, chat);
+            } else {
+                await startTextOrOcrFlow(rawText, attached, chat);
+            }
+        }
+
+        async function startTextOrOcrFlow(rawText, attachedImageObj, chat) {
+            setGeneratingState(true, 'text');
+            const lastUserMsg = chat.messages[chat.messages.length - 1];
+
+            if (attachedImageObj && attachedImageObj.dataUrl) {
+                const { visualSummary, cleanText } = await extractImageContext(attachedImageObj.dataUrl);
+                const userQuestion = rawText || 'Analise o que há nesta imagem.';
+
+                if (cleanText) {
+                    lastUserMsg.apiPromptContent = `[O usuário enviou uma imagem (${visualSummary}). Texto legível detectado na imagem:]\n"""\n${cleanText}\n"""\n\n[Pergunta do usuário]: ${userQuestion}`;
+                } else {
+                    lastUserMsg.apiPromptContent = `[O usuário enviou uma imagem visual sem texto escrito (${visualSummary}).]\n[Pergunta do usuário]: ${userQuestion}\n(Instrução: Como você é um modelo de texto conectado a um analisador de paleta de cores e OCR, informe de forma amigável que não há texto escrito na foto e com base nas características visuais detectadas [${visualSummary}], ajude o usuário ou peça um detalhe extra da cena sem inventar letras.)`;
+                }
+                await syncChatToCloud(chat);
+            }
+
+            const prompt = buildChatMLPrompt(chat.messages);
+
+            let models = [];
+            if (appState.settings.selectedModel && appState.settings.selectedModel !== 'auto') {
+                models = [appState.settings.selectedModel];
+            } else if (!appState.usingFallbackModels && appState.availableModels.length > 0) {
+                models = appState.availableModels.slice(0, 6).map(m => m.name);
+            }
+
+            const payload = {
+                prompt: prompt,
+                params: {
+                    n: 1,
+                    max_context_length: parseInt(appState.settings.max_context_length, 10),
+                    max_length: parseInt(appState.settings.max_length, 10),
+                    temperature: parseFloat(appState.settings.temperature),
+                    top_p: 0.9,
+                    rep_pen: 1.1,
+                    stop_sequence: ['<|im_end|>', '<|im_start|>', '</s>', 'User:', 'Usuário:']
+                }
+            };
+            if (models.length > 0) payload.models = models;
+
+            updateQueueUI('Lumina está enviando...', 'Conectando', 'Entrando na fila de texto da AI Horde...');
+
+            try {
+                const res = await fetch(`${API_BASE_URL}/generate/text/async`, {
+                    method: 'POST',
+                    headers: getAuthHeaders(),
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await res.json();
+                if (!res.ok) {
+                    if (res.status === 401) throw new Error('Chave de API inválida. Verifique nos ajustes.');
+                    if (res.status === 429) throw new Error('Limite de taxa temporário na AI Horde. Aguarde alguns segundos.');
+                    throw new Error(data.message || `Erro HTTP ${res.status}`);
+                }
+
+                if (!data.id) throw new Error('ID da tarefa não retornado.');
+                appState.currentRequestId = data.id;
+                scheduleTextPolling(data.id, 3500);
+            } catch (err) {
+                setGeneratingState(false);
+                showToast(err.message || 'Não foi possível conectar à AI Horde.', 'error');
+            }
+        }
+
+        function scheduleTextPolling(requestId, delayMs = 3500) {
+            if (appState.pollingTimeout) clearTimeout(appState.pollingTimeout);
+
+            appState.pollingTimeout = setTimeout(async () => {
+                if (!appState.isGenerating || appState.currentRequestId !== requestId) return;
+
+                try {
+                    const res = await fetch(`${API_BASE_URL}/generate/text/status/${requestId}`, {
+                        method: 'GET',
+                        headers: getAuthHeaders()
+                    });
+
+                    if (res.status === 429) {
+                        updateQueueUI('Aguardando fila da AI Horde...', 'Pausa 6s', 'Ajustando ritmo de consulta para evitar limite...');
+                        scheduleTextPolling(requestId, 6000);
+                        return;
+                    }
+
+                    if (!res.ok) {
+                        if (res.status === 404) throw new Error('A requisição expirou na fila.');
+                        throw new Error(`Erro de status (${res.status})`);
+                    }
+
+                    const status = await res.json();
+                    if (status.is_possible === false) {
+                        throw new Error('Nenhum worker ativo para esse modelo agora. Use o modo Automático.');
+                    }
+
+                    const wait = status.wait_time ?? '?';
+                    const pos = status.queue_position ?? 0;
+
+                    if ((status.processing ?? 0) > 0) {
+                        updateQueueUI('Lumina está escrevendo...', `~${wait}s`, 'Worker processando sua resposta...');
+                    } else {
+                        updateQueueUI(`Na fila (Posição #${pos})`, `~${wait}s`, 'Aguardando worker disponível...');
+                    }
+
+                    if (status.done) {
+                        appState.pollingTimeout = null;
+                        const gens = status.generations || [];
+                        if (gens.length > 0 && gens[0].text) {
+                            const rawOutput = gens[0].text.trim().replace(/<\|im_end\|>.*$/s, '').trim();
+                            const usedModel = gens[0].model || 'AI Horde';
+
+                            const { thought, answer } = extractThoughtAndReply(rawOutput);
+                            const finalAnswer = answer || (thought ? '*(A Lumina concluiu o raciocínio acima. Se desejar, aumente o Máximo de Tokens nos Ajustes para respostas mais longas.)*' : '*(Resposta vazia do modelo.)*');
+
+                            const chat = getCurrentChat();
+                            const newMsg = {
+                                id: 'msg_' + Date.now(),
+                                role: 'assistant',
+                                content: finalAnswer,
+                                thought: thought || null,
+                                model: usedModel,
+                                timestamp: new Date().toISOString()
+                            };
+                            chat.messages.push(newMsg);
+                            await syncChatToCloud(chat);
+
+                            setGeneratingState(false);
+                            renderCurrentChat(newMsg.id);
+                            fetchUserInfo();
+                        } else {
+                            throw new Error('Geração concluída sem texto.');
+                        }
+                    } else {
+                        scheduleTextPolling(requestId, 3500);
+                    }
+                } catch (err) {
+                    appState.pollingTimeout = null;
+                    setGeneratingState(false);
+                    showToast(err.message || 'Erro durante o processamento.', 'error');
+                }
+            }, delayMs);
+        }
+
+        // =========================================================================
+        // GERAÇÃO SEGURA DE IMAGENS VIA /generate/async -> /check -> /status
+        // =========================================================================
+        async function startImageGenerationFlow(promptDescription, chat) {
+            setGeneratingState(true, 'image');
+            updateQueueUI('Lumina está preparando o pincel...', 'Conectando', 'Enviando pedido de arte para a AI Horde...');
+
+            const cleanPrompt = promptDescription
+                .replace(/^(gere|gerar|crie|criar|desenhe|desenhar|faça|fazer|pinte|pintar|imagine)\s+(uma\s+|um\s+)?(imagem|foto|ilustração|arte|desenho|quadro)\s+(de|do|da|sobre)?\s*/i, '')
+                .trim() || promptDescription;
+
+            const payload = {
+                prompt: `${cleanPrompt}, high quality, detailed, vibrant lighting ### ${IMAGE_NEGATIVE_SAFETY}`,
+                params: {
+                    n: 1,
+                    width: 512,
+                    height: 512,
+                    steps: 22,
+                    cfg_scale: 7,
+                    sampler_name: 'k_euler_a'
+                },
+                nsfw: false,
+                censor_nsfw: true,
+                trusted_workers: false,
+                slow_workers: true,
+                models: SAFE_IMAGE_MODELS,
+                r2: true
+            };
+
+            try {
+                const res = await fetch(`${API_BASE_URL}/generate/async`, {
+                    method: 'POST',
+                    headers: getAuthHeaders(),
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await res.json();
+                if (!res.ok) {
+                    if (res.status === 401) throw new Error('Chave de API inválida. Verifique nos ajustes.');
+                    if (res.status === 429) throw new Error('Limite de requisições temporário. Aguarde alguns segundos.');
+                    throw new Error(data.message || `Erro HTTP ${res.status}`);
+                }
+
+                if (!data.id) throw new Error('ID da geração de imagem não retornado.');
+                appState.currentRequestId = data.id;
+                updateQueueUI('Pedido enviado à AI Horde!', 'Na fila', 'Aguardando verificação inicial...');
+                scheduleImageCheckPolling(data.id, cleanPrompt, 5500);
+            } catch (err) {
+                setGeneratingState(false);
+                showToast(err.message || 'Erro ao iniciar geração de arte.', 'error');
+            }
+        }
+
+        function scheduleImageCheckPolling(requestId, cleanPrompt, delayMs = 5500) {
+            if (appState.pollingTimeout) clearTimeout(appState.pollingTimeout);
+
+            appState.pollingTimeout = setTimeout(async () => {
+                if (!appState.isGenerating || appState.currentRequestId !== requestId) return;
+
+                try {
+                    const res = await fetch(`${API_BASE_URL}/generate/check/${requestId}`, {
+                        method: 'GET',
+                        headers: getAuthHeaders()
+                    });
+
+                    if (res.status === 429) {
+                        updateQueueUI('Aguardando fila da AI Horde...', 'Pausa 8s', 'Respeitando limite de consulta da rede...');
+                        scheduleImageCheckPolling(requestId, cleanPrompt, 8000);
+                        return;
+                    }
+
+                    if (!res.ok) {
+                        if (res.status === 404) throw new Error('A geração de imagem expirou na fila.');
+                        throw new Error(`Erro de verificação (${res.status})`);
+                    }
+
+                    const checkData = await res.json();
+                    if (checkData.is_possible === false) {
+                        throw new Error('Nenhum worker de imagem disponível no momento. Tente novamente em instantes.');
+                    }
+
+                    const wait = checkData.wait_time ?? '?';
+                    const pos = checkData.queue_position ?? 0;
+
+                    if ((checkData.processing ?? 0) > 0) {
+                        updateQueueUI('Lumina está pintando sua arte...', `~${wait}s`, 'Renderizando pixels no worker da AI Horde...');
+                    } else {
+                        updateQueueUI(`Na fila de arte (Posição #${pos})`, `~${wait}s`, 'Aguardando GPU voluntária...');
+                    }
+
+                    if (checkData.done) {
+                        updateQueueUI('Finalizando sua ilustração...', 'Baixando', 'Obtendo imagem final do worker...');
+                        await fetchCompletedImageStatus(requestId, cleanPrompt);
+                    } else {
+                        scheduleImageCheckPolling(requestId, cleanPrompt, 5500);
+                    }
+                } catch (err) {
+                    appState.pollingTimeout = null;
+                    setGeneratingState(false);
+                    showToast(err.message || 'Erro ao verificar geração de imagem.', 'error');
+                }
+            }, delayMs);
+        }
+
+        async function fetchCompletedImageStatus(requestId, cleanPrompt, retryCount = 0) {
+            try {
+                const res = await fetch(`${API_BASE_URL}/generate/status/${requestId}`, {
+                    method: 'GET',
+                    headers: getAuthHeaders()
+                });
+
+                if (res.status === 429 && retryCount < 4) {
+                    updateQueueUI('Aguardando fila da AI Horde...', 'Pausa 8s', 'Baixando resultado final...');
+                    setTimeout(() => fetchCompletedImageStatus(requestId, cleanPrompt, retryCount + 1), 8000);
+                    return;
+                }
+
+                if (!res.ok) throw new Error(`Erro ao obter imagem (${res.status})`);
+
+                const status = await res.json();
+                const gens = status.generations || [];
+
+                if (gens.length > 0 && gens[0].img) {
+                    const gen = gens[0];
+                    if (gen.censored) {
+                        throw new Error('A imagem foi bloqueada pelo filtro de segurança automático.');
+                    }
+
+                    const imgSrc = gen.img.startsWith('http') ? gen.img : `data:image/webp;base64,${gen.img}`;
+                    const usedModel = gen.model || 'Stable Diffusion';
+
+                    const chat = getCurrentChat();
+                    const newMsg = {
+                        id: 'msg_' + Date.now(),
+                        role: 'assistant',
+                        content: `Aqui está a ilustração criada para: **"${cleanPrompt}"**`,
+                        generatedImageUrl: imgSrc,
+                        model: usedModel,
+                        timestamp: new Date().toISOString()
+                    };
+                    chat.messages.push(newMsg);
+                    await syncChatToCloud(chat);
+
+                    appState.pollingTimeout = null;
+                    setGeneratingState(false);
+                    renderCurrentChat();
+                    fetchUserInfo();
+                } else {
+                    throw new Error('Nenhuma imagem retornada pelo worker.');
+                }
+            } catch (err) {
+                appState.pollingTimeout = null;
+                setGeneratingState(false);
+                showToast(err.message || 'Erro ao carregar a imagem gerada.', 'error');
+            }
+        }
+
+        async function cancelGeneration() {
+            const reqId = appState.currentRequestId;
+            const type = appState.generationType;
+            if (appState.pollingTimeout) {
+                clearTimeout(appState.pollingTimeout);
+                appState.pollingTimeout = null;
+            }
+            setGeneratingState(false);
+
+            if (reqId) {
+                const endpoint = type === 'image'
+                    ? `${API_BASE_URL}/generate/status/${reqId}`
+                    : `${API_BASE_URL}/generate/text/status/${reqId}`;
+                try {
+                    await fetch(endpoint, { method: 'DELETE', headers: getAuthHeaders() });
+                } catch (e) {}
+            }
+        }
+
+        async function regenerateLastResponse() {
+            if (appState.isGenerating) return;
+            const chat = getCurrentChat();
+            if (chat.messages.length === 0) return;
+
+            if (chat.messages[chat.messages.length - 1].role === 'assistant') {
+                chat.messages.pop();
+                await syncChatToCloud(chat);
+                renderCurrentChat();
+            }
+            const lastUser = chat.messages[chat.messages.length - 1];
+            if (lastUser) {
+                if (lastUser.isImageGenPrompt) {
+                    startImageGenerationFlow(lastUser.content, chat);
+                } else {
+                    startTextOrOcrFlow(lastUser.content, null, chat);
+                }
+            }
+        }
+
+        // =========================================================================
+        // GERENCIAMENTO DE CHATS & EXCLUSÃO DE MENSAGENS E CONVERSAS (CLOUD)
+        // =========================================================================
+        function generateUUID() {
+            if (crypto && crypto.randomUUID) return crypto.randomUUID();
+            return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+                const r = Math.random() * 16 | 0;
+                const v = c === 'x' ? r : (r & 0x3 | 0x8);
+                return v.toString(16);
+            });
+        }
+
+        function getCurrentChat() {
+            let chat = appState.chats.find(c => c.id === appState.currentChatId);
+            if (!chat) {
+                chat = {
+                    id: generateUUID(),
+                    title: 'Nova conversa',
+                    createdAt: new Date().toISOString(),
+                    messages: []
+                };
+                appState.chats.unshift(chat);
+                appState.currentChatId = chat.id;
+            }
+            return chat;
+        }
+
+        async function createNewChat(shouldRender = true) {
+            if (appState.isGenerating) cancelGeneration();
+            const chat = {
+                id: generateUUID(),
+                title: 'Nova conversa',
+                createdAt: new Date().toISOString(),
+                messages: []
+            };
+            appState.chats.unshift(chat);
+            appState.currentChatId = chat.id;
+            await syncChatToCloud(chat);
+
+            if (shouldRender) {
+                renderChatHistory();
+                renderCurrentChat();
+                if (window.innerWidth < 1024) {
+                    const sb = document.getElementById('sidebar');
+                    if (!sb.classList.contains('-translate-x-full')) toggleSidebar();
+                }
+            }
+            return chat;
+        }
+
+        function switchChat(id) {
+            if (appState.isGenerating) cancelGeneration();
+            appState.currentChatId = id;
+            renderChatHistory();
+            renderCurrentChat();
+            if (window.innerWidth < 1024) toggleSidebar();
+        }
+
+        async function deleteChat(e, id) {
+            if (e) e.stopPropagation();
+            appState.chats = appState.chats.filter(c => c.id !== id);
+            await deleteChatFromCloud(id);
+
+            if (appState.chats.length === 0) {
+                await createNewChat(false);
+            } else if (appState.currentChatId === id) {
+                appState.currentChatId = appState.chats[0].id;
+            }
+            renderChatHistory();
+            renderCurrentChat();
+            showToast('Conversa excluída.', 'info');
+        }
+
+        async function deleteMessage(msgId) {
+            if (appState.isGenerating) return;
+            const chat = getCurrentChat();
+            const beforeLen = chat.messages.length;
+            chat.messages = chat.messages.filter(m => m.id !== msgId);
+
+            if (chat.messages.length !== beforeLen) {
+                if (chat.messages.length === 0) {
+                    chat.title = 'Nova conversa';
+                    renderChatHistory();
+                }
+                await syncChatToCloud(chat);
+                renderCurrentChat();
+                showToast('Mensagem apagada.', 'info');
+            }
+        }
+
+        function requestClearAllChats() {
+            openConfirmModal(
+                'Apagar todas as conversas?',
+                'Todo o histórico sincronizado nesta conta será removido.',
+                async () => {
+                    appState.chats = [];
+                    await deleteAllChatsFromCloud();
+                    await createNewChat(true);
+                    showToast('Histórico limpo com sucesso.', 'info');
+                }
+            );
+        }
+
+        function openConfirmModal(title, desc, onConfirm) {
+            document.getElementById('confirmModalTitle').textContent = title;
+            document.getElementById('confirmModalDesc').textContent = desc;
+            const btn = document.getElementById('confirmModalActionBtn');
+            btn.onclick = () => {
+                closeConfirmModal();
+                onConfirm();
+            };
+            document.getElementById('confirmActionModal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirmActionModal').classList.add('hidden');
+        }
+
+        function renderChatHistory() {
+            const listEl = document.getElementById('chatHistoryList');
+            const badgeEl = document.getElementById('chatCountBadge');
+            if (badgeEl) badgeEl.textContent = appState.chats.length;
+
+            listEl.innerHTML = appState.chats.map(c => {
+                const active = c.id === appState.currentChatId;
+                return `
+                    <div onclick="switchChat('${c.id}')" class="group flex items-center justify-between px-3.5 py-2.5 rounded-full cursor-pointer transition-all ${
+                        active ? 'bg-white/10 text-white font-medium' : 'text-lumina-muted hover:bg-lumina-hover hover:text-lumina-text'
+                    }">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <i data-lucide="message-square" class="w-3.5 h-3.5 shrink-0 ${active ? 'lumina-accent-text' : 'opacity-70'}"></i>
+                            <span class="text-xs truncate">${escapeHtml(c.title)}</span>
+                        </div>
+                        <button onclick="deleteChat(event, '${c.id}')" title="Excluir conversa" class="p-1.5 text-lumina-muted/70 hover:text-rose-400 hover:bg-rose-500/10 rounded-full transition-colors shrink-0">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function renderCurrentChat(animateMsgId = null) {
+            const welcome = document.getElementById('welcomeScreen');
+            const thread = document.getElementById('chatMessagesThread');
+            const container = document.getElementById('messagesContainer');
+            const chat = getCurrentChat();
+
+            thread.innerHTML = '';
+
+            if (chat.messages.length === 0) {
+                welcome.classList.remove('hidden');
+                return;
+            }
+
+            welcome.classList.add('hidden');
+
+            chat.messages.forEach((msg, index) => {
+                const isLastAssistant = (msg.role === 'assistant' && index === chat.messages.length - 1);
+                thread.appendChild(createMessageBubble(msg, isLastAssistant, msg.id === animateMsgId));
+            });
+
+            attachCodeCopyHeaders(thread);
+            lucide.createIcons();
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function createMessageBubble(msg, isLastAssistant, shouldReveal) {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'msg-animate-in w-full max-w-full';
+
+            if (msg.role === 'user') {
+                const row = document.createElement('div');
+                row.className = 'flex flex-col items-end w-full max-w-full group';
+
+                const bubble = document.createElement('div');
+                bubble.className = 'w-fit max-w-[82%] ml-auto px-4 py-2.5 rounded-2xl rounded-tr-sm bg-[#20222e] border border-white/[0.08] text-lumina-text text-sm sm:text-base leading-relaxed space-y-2 shadow-sm';
+
+                if (msg.imageUrl) {
+                    const imgEl = document.createElement('img');
+                    imgEl.src = msg.imageUrl;
+                    imgEl.alt = 'Imagem enviada';
+                    imgEl.className = 'max-h-52 max-w-full rounded-xl object-contain border border-white/10';
+                    bubble.appendChild(imgEl);
+                }
+
+                const textDiv = document.createElement('div');
+                textDiv.className = 'whitespace-pre-wrap break-words';
+                textDiv.textContent = msg.content.trim();
+                bubble.appendChild(textDiv);
+
+                const actionsBar = document.createElement('div');
+                actionsBar.className = 'flex items-center justify-end gap-1 mt-1 px-1';
+                actionsBar.innerHTML = `<button type="button" onclick="deleteMessage('${msg.id}')" title="Excluir mensagem" class="p-1.5 text-lumina-muted/60 hover:text-rose-400 hover:bg-rose-500/10 rounded-full transition-colors"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>`;
+
+                row.appendChild(bubble);
+                row.appendChild(actionsBar);
+                wrapper.appendChild(row);
+            } else {
+                const modelClean = formatCleanModelName(msg.model);
+                const contentId = `content_${msg.id}`;
+                const avatarSvg = createLuminaKitsuneSVG(isLastAssistant ? 'happy' : 'idle', msg.id, true);
+
+                // Caso mensagens antigas ainda tenham <think> dentro de msg.content, extrai também na exibição
+                const parsed = extractThoughtAndReply(msg.content);
+                const thoughtText = msg.thought || parsed.thought;
+                const cleanAnswer = parsed.answer || msg.content;
+
+                let thoughtAccordionHtml = '';
+                if (thoughtText) {
+                    thoughtAccordionHtml = `
+                        <details class="lumina-thought-box rounded-2xl bg-lumina-surface/75 border border-white/[0.07] overflow-hidden text-xs">
+                            <summary class="flex items-center justify-between gap-2 px-3.5 py-2 cursor-pointer select-none text-lumina-muted hover:text-white transition-colors">
+                                <span class="flex items-center gap-1.5 font-medium">
+                                    <i data-lucide="brain" class="w-3.5 h-3.5 lumina-accent-text"></i>
+                                    <span>Raciocínio da Lumina</span>
+                                </span>
+                                <i data-lucide="chevron-down" class="thought-chevron w-3.5 h-3.5 transition-transform duration-200"></i>
+                            </summary>
+                            <div class="px-3.5 pb-3 pt-1.5 border-t border-white/[0.05] text-[11px] leading-relaxed text-lumina-muted/90 whitespace-pre-wrap font-mono">${escapeHtml(thoughtText)}</div>
+                        </details>
+                    `;
+                }
+
+                let generatedImageHtml = '';
+                if (msg.generatedImageUrl) {
+                    generatedImageHtml = `
+                        <div class="mt-2 relative group max-w-md w-full rounded-2xl overflow-hidden border border-white/10 bg-lumina-bg shadow-xl">
+                            <img src="${msg.generatedImageUrl}" alt="Arte gerada pela Lumina" class="w-full h-auto block" onerror="this.src='https://placehold.co/512x512/16171f/9499ad?text=Imagem+expirada'">
+                            <div class="p-2.5 bg-lumina-surface/95 flex items-center justify-between gap-2 border-t border-white/[0.06]">
+                                <span class="text-[11px] text-lumina-muted truncate">Criada via AI Horde</span>
+                                <a href="${msg.generatedImageUrl}" download="lumina_arte_${Date.now()}.webp" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full lumina-soft-badge text-xs font-medium transition-colors shrink-0">
+                                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                                    <span>Baixar</span>
+                                </a>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                wrapper.innerHTML = `<div class="flex items-start gap-3 sm:gap-3.5 w-full max-w-full"><div class="w-11 h-11 shrink-0 mt-0.5">${avatarSvg}</div><div class="flex-1 min-w-0 space-y-2"><div class="flex items-center gap-2 flex-wrap"><span class="font-display font-bold text-xs text-white">Lumina</span><span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-white/[0.05] lumina-accent-text border border-white/[0.06] truncate max-w-[190px]">${escapeHtml(modelClean)}</span></div>${thoughtAccordionHtml}<div id="${contentId}" class="markdown-body overflow-x-auto">${shouldReveal ? '' : renderSafeMarkdown(cleanAnswer)}</div>${generatedImageHtml}<div class="flex items-center gap-1 pt-0.5 flex-wrap"><button onclick="copyFullResponse(this, '${msg.id}')" class="px-2.5 py-1 text-lumina-muted hover:text-white hover:bg-lumina-surface rounded-full transition-colors flex items-center gap-1.5 text-xs"><i data-lucide="copy" class="w-3.5 h-3.5"></i><span>Copiar</span></button>${isLastAssistant ? `<button onclick="regenerateLastResponse()" class="px-2.5 py-1 text-lumina-muted hover:text-white hover:bg-lumina-surface rounded-full transition-colors flex items-center gap-1.5 text-xs"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i><span>Regenerar</span></button>` : ''}<button onclick="deleteMessage('${msg.id}')" title="Excluir mensagem" class="px-2.5 py-1 text-lumina-muted/70 hover:text-rose-400 hover:bg-rose-500/10 rounded-full transition-colors flex items-center gap-1.5 text-xs"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i><span>Excluir</span></button></div></div></div>`;
+
+                if (shouldReveal) {
+                    setTimeout(() => revealMarkdownSmoothly(contentId, cleanAnswer), 20);
+                }
+            }
+
+            return wrapper;
+        }
+
+        function revealMarkdownSmoothly(elementId, fullMarkdown) {
+            const el = document.getElementById(elementId);
+            const container = document.getElementById('messagesContainer');
+            if (!el) return;
+
+            const totalLen = fullMarkdown.length;
+            let currentLen = 0;
+            const step = Math.max(10, Math.ceil(totalLen / 30));
+
+            const timer = setInterval(() => {
+                currentLen += step;
+                if (currentLen >= totalLen) {
+                    clearInterval(timer);
+                    el.innerHTML = renderSafeMarkdown(fullMarkdown);
+                    attachCodeCopyHeaders(el);
+                    lucide.createIcons();
+                    container.scrollTop = container.scrollHeight;
+                } else {
+                    el.innerHTML = renderSafeMarkdown(fullMarkdown.slice(0, currentLen) + ' ▍');
+                    container.scrollTop = container.scrollHeight;
+                }
+            }, 18);
+        }
+
+        function attachCodeCopyHeaders(rootEl) {
+            rootEl.querySelectorAll('pre').forEach(pre => {
+                if (pre.querySelector('.code-block-header')) return;
+                const codeEl = pre.querySelector('code');
+                const langClass = codeEl ? Array.from(codeEl.classList).find(c => c.startsWith('language-')) : '';
+                const lang = langClass ? langClass.replace('language-', '') : 'código';
+
+                const header = document.createElement('div');
+                header.className = 'code-block-header flex items-center justify-between px-3.5 py-2 bg-[#171a24] border-b border-white/[0.07] text-xs text-lumina-muted font-mono';
+                header.innerHTML = `
+                    <span class="lumina-accent-text truncate">${escapeHtml(lang)}</span>
+                    <button type="button" class="copy-code-trigger flex items-center gap-1.5 px-2 py-0.5 rounded-md hover:bg-white/[0.06] hover:text-white transition-colors shrink-0">
+                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                        <span>Copiar</span>
+                    </button>
+                `;
+
+                const btn = header.querySelector('.copy-code-trigger');
+                btn.addEventListener('click', () => {
+                    copyToClipboard(codeEl ? codeEl.innerText : pre.innerText);
+                    btn.innerHTML = `<i data-lucide="check" class="w-3.5 h-3.5 text-emerald-400"></i><span class="text-emerald-400">Copiado!</span>`;
+                    lucide.createIcons();
+                    setTimeout(() => {
+                        btn.innerHTML = `<i data-lucide="copy" class="w-3.5 h-3.5"></i><span>Copiar</span>`;
+                        lucide.createIcons();
+                    }, 2000);
+                });
+
+                pre.insertBefore(header, pre.firstChild);
+            });
+        }
+
+        function copyFullResponse(btn, msgId) {
+            const chat = getCurrentChat();
+            const msg = chat.messages.find(m => m.id === msgId);
+            if (!msg) return;
+            const cleanAnswer = extractThoughtAndReply(msg.content).answer || msg.content;
+            copyToClipboard(cleanAnswer);
+            btn.innerHTML = `<i data-lucide="check" class="w-3.5 h-3.5 text-emerald-400"></i><span class="text-emerald-400">Copiado!</span>`;
+            lucide.createIcons();
+            setTimeout(() => {
+                btn.innerHTML = `<i data-lucide="copy" class="w-3.5 h-3.5"></i><span>Copiar</span>`;
+                lucide.createIcons();
+            }, 2000);
+        }
+
+        function copyToClipboard(text) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); } catch (e) {}
+            document.body.removeChild(ta);
+        }
+
+        // =========================================================================
+        // CONTROLES DE ESTADO, TOASTS & MODAIS
+        // =========================================================================
+        function setGeneratingState(isGen, genType = 'text') {
+            appState.isGenerating = isGen;
+            appState.generationType = genType;
+
+            const thinking = document.getElementById('luminaThinkingIndicator');
+            const thinkingSlot = document.getElementById('thinkingMascotSlot');
+            const sendIcon = document.getElementById('sendIcon');
+            const stopIcon = document.getElementById('stopIcon');
+            const btn = document.getElementById('primaryActionBtn');
+            const form = document.getElementById('chatForm');
+            const container = document.getElementById('messagesContainer');
+
+            if (isGen) {
+                if (thinkingSlot) {
+                    thinkingSlot.innerHTML = createLuminaKitsuneSVG(genType === 'image' ? 'painting' : 'thinking', 'thinking_active', true);
+                }
+                thinking.classList.remove('hidden');
+                sendIcon.classList.add('hidden');
+                stopIcon.classList.remove('hidden');
+                btn.title = 'Cancelar';
+                form.classList.add('active-glow');
+                container.scrollTop = container.scrollHeight;
+            } else {
+                thinking.classList.add('hidden');
+                sendIcon.classList.remove('hidden');
+                stopIcon.classList.add('hidden');
+                btn.title = 'Enviar';
+                form.classList.remove('active-glow');
+                appState.currentRequestId = null;
+            }
+        }
+
+        function updateQueueUI(title, eta, details) {
+            document.getElementById('queueStatusTitle').textContent = title;
+            document.getElementById('queueEtaBadge').textContent = eta;
+            document.getElementById('queueStatusDetails').textContent = details;
+        }
+
+        function showToast(msg, type = 'error') {
+            if (appState.toastTimeout) clearTimeout(appState.toastTimeout);
+            const banner = document.getElementById('toastBanner');
+            const inner = document.getElementById('toastBannerInner');
+            const textEl = document.getElementById('toastBannerText');
+
+            textEl.textContent = msg;
+            if (type === 'info') {
+                inner.className = 'w-full bg-lumina-surface border border-white/15 text-lumina-text rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm flex items-center justify-between gap-2.5 shadow-2xl';
+                appState.toastTimeout = setTimeout(hideToast, 2600);
+            } else {
+                inner.className = 'w-full bg-[#361c22] border border-rose-500/40 text-rose-100 rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm flex items-center justify-between gap-2.5 shadow-2xl';
+            }
+
+            banner.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function hideToast() {
+            document.getElementById('toastBanner').classList.add('hidden');
+        }
+
+        function useSuggestion(prompt) {
+            const input = document.getElementById('userInput');
+            input.value = prompt;
+            autoResizeTextarea(input);
+            sendMessage();
+        }
+
+        function autoResizeTextarea(el) {
+            el.style.height = 'auto';
+            el.style.height = Math.min(el.scrollHeight, 144) + 'px';
+        }
+
+        function handleInputKeydown(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                if (!appState.isGenerating) sendMessage();
+            }
+        }
+
+        function toggleSidebar() {
+            const sb = document.getElementById('sidebar');
+            const ov = document.getElementById('sidebarOverlay');
+            sb.classList.toggle('-translate-x-full');
+            ov.classList.toggle('hidden');
+        }
+
+        function openSettingsModal() {
+            populateSettingsUI();
+            renderColorThemeGrid();
+            document.getElementById('settingsModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settingsModal').classList.add('hidden');
+        }
+
+        function populateSettingsUI() {
+            document.getElementById('apiKeyInput').value = appState.settings.apiKey;
+            document.getElementById('systemPromptInput').value = appState.settings.systemPrompt;
+            document.getElementById('tempRange').value = appState.settings.temperature;
+            document.getElementById('tempValue').textContent = appState.settings.temperature;
+            document.getElementById('maxLenRange').value = appState.settings.max_length;
+            document.getElementById('maxLenValue').textContent = appState.settings.max_length;
+        }
+
+        function saveSettings() {
+            const key = document.getElementById('apiKeyInput').value.trim() || DEFAULT_API_KEY;
+            const changed = key !== appState.settings.apiKey;
+
+            appState.settings.apiKey = key;
+            appState.settings.systemPrompt = document.getElementById('systemPromptInput').value.trim() || DEFAULT_SETTINGS.systemPrompt;
+            appState.settings.temperature = parseFloat(document.getElementById('tempRange').value);
+            appState.settings.max_length = parseInt(document.getElementById('maxLenRange').value, 10);
+
+            saveSettingsToLocal();
+            closeSettingsModal();
+            if (changed) fetchUserInfo();
+            showToast('Ajustes salvos!', 'info');
+        }
+
+        function resetDefaultSettings() {
+            appState.settings = { ...DEFAULT_SETTINGS };
+            populateSettingsUI();
+            applyLuminaTheme();
+            updateSelectedModelUI();
+            saveSettingsToLocal();
+            fetchUserInfo();
+        }
+
+        function toggleApiKeyVisibility() {
+            const inp = document.getElementById('apiKeyInput');
+            const lbl = document.getElementById('toggleKeyText');
+            if (inp.type === 'password') {
+                inp.type = 'text';
+                lbl.textContent = 'Ocultar';
+            } else {
+                inp.type = 'password';
+                lbl.textContent = 'Mostrar';
+            }
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+    </script>
+</body>
+</html>
